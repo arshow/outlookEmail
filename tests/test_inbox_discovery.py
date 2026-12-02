@@ -354,6 +354,7 @@ class InboxDiscoveryTests(unittest.TestCase):
         )
 
     def test_discover_leaves_untrusted_sender_in_junk(self):
+        self._trust_sender('trusted@example.com')
         junk_email = {
             'id': 'untrusted-junk-id',
             'id_mode': 'graph',

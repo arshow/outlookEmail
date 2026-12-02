@@ -29,6 +29,7 @@ from outlook_web.ai.settings import (
     parse_socks5,
     public_ai_reply_settings,
     save_ai_reply_settings,
+    validate_gemini_hydrogen,
 )
 from outlook_web.mail_reply_address import attach_preferred_reply_address
 
@@ -213,6 +214,8 @@ def api_ai_settings_test():
         return jsonify({'success': False, 'error': '无效的提供商'}), 400
     _apply_ai_settings_overrides(settings, data)
     try:
+        if 'gemini_hydrogen' in data:
+            settings['gemini_hydrogen'] = validate_gemini_hydrogen(data['gemini_hydrogen'])
         result = test_provider_connection(settings, provider=provider or None)
         return jsonify(result)
     except Exception as exc:

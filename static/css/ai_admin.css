@@ -113,6 +113,10 @@ label {
     font-size: 0.9rem;
 }
 
+label[hidden] {
+    display: none;
+}
+
 input[type="text"],
 input[type="password"],
 input[type="number"],

@@ -12,6 +12,7 @@ PROVIDERS = (PROVIDER_GEMINI, PROVIDER_DEEPSEEK)
 
 DEFAULT_PROVIDER = PROVIDER_GEMINI
 DEFAULT_GEMINI_MODEL = 'gemini-2.5-flash'
+GEMINI_HYDROGEN_MODEL = 'gemini-4-hydrogen'
 DEFAULT_DEEPSEEK_MODEL = 'deepseek-chat'
 DEFAULT_GEMINI_BASE_URL = 'https://generativelanguage.googleapis.com'
 DEFAULT_DEEPSEEK_BASE_URL = 'https://api.deepseek.com'
@@ -63,6 +64,7 @@ SETTING_DEEPSEEK_API_KEY = 'ai_reply_deepseek_api_key'
 SETTING_GEMINI_REMARK = 'ai_reply_gemini_remark'
 SETTING_DEEPSEEK_REMARK = 'ai_reply_deepseek_remark'
 SETTING_GEMINI_BASE_URL = 'ai_reply_gemini_base_url'
+SETTING_GEMINI_HYDROGEN = 'ai_reply_gemini_hydrogen'
 SETTING_DEEPSEEK_BASE_URL = 'ai_reply_deepseek_base_url'
 SETTING_GEMINI_SOCKS5 = 'ai_reply_gemini_socks5'
 SETTING_SYSTEM_PERSONA = 'ai_reply_system_persona'

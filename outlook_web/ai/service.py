@@ -84,6 +84,7 @@ def _translate_reply_zh(credentials: Dict[str, Any], reply_text: str) -> str:
         gemini_base_url=credentials['gemini_base_url'],
         deepseek_base_url=credentials['deepseek_base_url'],
         gemini_socks5=credentials.get('gemini_socks5'),
+        gemini_hydrogen=credentials.get('gemini_hydrogen'),
         thinking_budget=0,
     )
     parsed = _coerce_translation_payload(text, credentials['provider'])
@@ -150,6 +151,7 @@ def translate_email_to_zh(
         gemini_base_url=credentials['gemini_base_url'],
         deepseek_base_url=credentials['deepseek_base_url'],
         gemini_socks5=credentials.get('gemini_socks5'),
+        gemini_hydrogen=credentials.get('gemini_hydrogen'),
         thinking_budget=0,
     )
     parsed = _coerce_translation_payload(raw_text, credentials['provider'])
@@ -238,6 +240,7 @@ def analyze_email(
         context.get('currentEmail'),
         [(m.get('id'), m.get('body_text')) for m in (context.get('historyMessages') or [])],
         str(operator_instruction or '').strip(),
+        *([credentials['gemini_hydrogen']] if 'gemini_hydrogen' in credentials else []),
     )
 
     if not force_refresh:
@@ -291,6 +294,7 @@ def analyze_email(
             gemini_base_url=credentials['gemini_base_url'],
             deepseek_base_url=credentials['deepseek_base_url'],
             gemini_socks5=credentials.get('gemini_socks5'),
+            gemini_hydrogen=credentials.get('gemini_hydrogen'),
         )
         parsed = parse_json_text(raw_text, f"{credentials['provider']} 返回了无效分析 JSON")
         analysis = normalize_analysis(parsed)
@@ -431,6 +435,7 @@ def refine_reply(
             gemini_base_url=credentials['gemini_base_url'],
             deepseek_base_url=credentials['deepseek_base_url'],
             gemini_socks5=credentials.get('gemini_socks5'),
+            gemini_hydrogen=credentials.get('gemini_hydrogen'),
         )
         parsed = parse_json_text(raw_text, f"{credentials['provider']} 返回了无效改写 JSON")
         result = normalize_refined_reply(parsed, fallback_language=language)

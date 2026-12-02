@@ -12,6 +12,7 @@ from outlook_web.ai.constants import (
     DEFAULT_GEMINI_BASE_URL,
     DEFAULT_GEMINI_MODEL,
     DEFAULT_PROVIDER,
+    GEMINI_HYDROGEN_MODEL,
     PROVIDER_DEEPSEEK,
     PROVIDER_GEMINI,
     PROVIDERS,
@@ -24,6 +25,7 @@ from outlook_web.ai.constants import (
     SETTING_ENABLED,
     SETTING_GEMINI_API_KEY,
     SETTING_GEMINI_BASE_URL,
+    SETTING_GEMINI_HYDROGEN,
     SETTING_GEMINI_REMARK,
     SETTING_GEMINI_SOCKS5,
     SETTING_MODEL,
@@ -37,6 +39,21 @@ from outlook_web.ai.constants import (
     QUICK_INSTRUCTION_MAX_COUNT,
     normalize_clef_model,
 )
+
+
+DEFAULT_GEMINI_HYDROGEN = {'thinking_level': 'medium', 'max_output_tokens': 16384}
+
+
+def validate_gemini_hydrogen(value: Any) -> Dict[str, Any]:
+    if not isinstance(value, dict):
+        raise ValueError('Hydrogen 参数必须是对象')
+    level = value.get('thinking_level')
+    if level not in ('low', 'medium', 'high', 'xhigh'):
+        raise ValueError('Hydrogen 思考等级必须是 low、medium、high 或 xhigh')
+    tokens = value.get('max_output_tokens')
+    if type(tokens) is not int or not 1024 <= tokens <= 65536:
+        raise ValueError('Hydrogen 最大输出 Token 必须是 1024–65536 的整数')
+    return {'thinking_level': level, 'max_output_tokens': tokens}
 
 
 def _truthy(value: Any) -> bool:
@@ -147,6 +164,10 @@ def get_ai_reply_settings(
     except ValueError:
         cloudflare_model = DEFAULT_CLEF_MODEL
     cloudflare_account_id = str(get_setting(SETTING_CLOUDFLARE_ACCOUNT_ID, '') or '').strip()
+    try:
+        hydrogen = validate_gemini_hydrogen(json.loads(get_setting(SETTING_GEMINI_HYDROGEN, '') or '{}'))
+    except ValueError:
+        hydrogen = DEFAULT_GEMINI_HYDROGEN.copy()
 
     public_socks = {
         'enabled': socks['enabled'],
@@ -161,6 +182,7 @@ def get_ai_reply_settings(
         'provider': provider,
         'model': model,
         'gemini_base_url': str(get_setting(SETTING_GEMINI_BASE_URL, DEFAULT_GEMINI_BASE_URL) or DEFAULT_GEMINI_BASE_URL).strip(),
+        'gemini_hydrogen': hydrogen,
         'deepseek_base_url': str(get_setting(SETTING_DEEPSEEK_BASE_URL, DEFAULT_DEEPSEEK_BASE_URL) or DEFAULT_DEEPSEEK_BASE_URL).strip(),
         'system_persona': str(get_setting(SETTING_SYSTEM_PERSONA, '') or ''),
         'quick_instructions': normalize_quick_instructions(get_setting(SETTING_QUICK_INSTRUCTIONS, '')),
@@ -217,6 +239,7 @@ def admin_ai_reply_settings(settings: Dict[str, Any]) -> Dict[str, Any]:
     """Admin page only: include decrypted keys and provider remarks."""
     payload = public_ai_reply_settings(settings)
     payload['gemini_api_key'] = str(settings.get('gemini_api_key') or '')
+    payload['gemini_hydrogen'] = settings.get('gemini_hydrogen') or DEFAULT_GEMINI_HYDROGEN.copy()
     payload['deepseek_api_key'] = str(settings.get('deepseek_api_key') or '')
     payload['gemini_remark'] = str(settings.get('gemini_remark') or '')
     payload['deepseek_remark'] = str(settings.get('deepseek_remark') or '')
@@ -240,7 +263,7 @@ def resolve_runtime_credentials(settings: Dict[str, Any], provider: Optional[str
         api_key = str(settings.get('deepseek_api_key') or '')
         if not api_key:
             raise ValueError('未配置 DeepSeek API Key')
-    return {
+    credentials = {
         'provider': provider_name,
         'model': model,
         'api_key': api_key,
@@ -249,6 +272,9 @@ def resolve_runtime_credentials(settings: Dict[str, Any], provider: Optional[str
         'gemini_socks5': settings.get('gemini_socks5_full') or parse_socks5(settings.get('gemini_socks5')),
         'system_persona': settings.get('system_persona') or '',
     }
+    if provider_name == PROVIDER_GEMINI and model.lower() == GEMINI_HYDROGEN_MODEL:
+        credentials['gemini_hydrogen'] = settings.get('gemini_hydrogen') or DEFAULT_GEMINI_HYDROGEN.copy()
+    return credentials
 
 
 def save_ai_reply_settings(
@@ -260,6 +286,7 @@ def save_ai_reply_settings(
     set_setting_encrypted: Callable[[str, str], bool],
 ) -> Dict[str, Any]:
     updated = []
+    hydrogen = validate_gemini_hydrogen(data['gemini_hydrogen']) if 'gemini_hydrogen' in data else None
 
     if 'enabled' in data:
         value = 'true' if _truthy(data.get('enabled')) else 'false'
@@ -281,6 +308,9 @@ def save_ai_reply_settings(
     if 'gemini_base_url' in data:
         if set_setting(SETTING_GEMINI_BASE_URL, str(data.get('gemini_base_url') or '').strip()):
             updated.append(SETTING_GEMINI_BASE_URL)
+
+    if hydrogen is not None and set_setting(SETTING_GEMINI_HYDROGEN, json.dumps(hydrogen)):
+        updated.append(SETTING_GEMINI_HYDROGEN)
 
     if 'deepseek_base_url' in data:
         if set_setting(SETTING_DEEPSEEK_BASE_URL, str(data.get('deepseek_base_url') or '').strip()):

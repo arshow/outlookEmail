@@ -58,6 +58,9 @@
         document.getElementById('aiEnabled').checked = !!s.enabled;
         document.getElementById('aiProvider').value = s.provider || 'gemini';
         document.getElementById('aiModel').value = s.model || '';
+        document.getElementById('geminiHydrogenThinking').value = s.gemini_hydrogen.thinking_level;
+        document.getElementById('geminiHydrogenTokens').value = s.gemini_hydrogen.max_output_tokens;
+        renderHydrogenSettings();
         document.getElementById('geminiBaseUrl').value = s.gemini_base_url || '';
         document.getElementById('deepseekBaseUrl').value = s.deepseek_base_url || '';
         document.getElementById('systemPersona').value = s.system_persona || '';
@@ -139,6 +142,31 @@
             .filter((item) => item.text);
     }
 
+    function usesHydrogen() {
+        return document.getElementById('aiProvider').value === 'gemini' &&
+            document.getElementById('aiModel').value.trim().toLowerCase() === 'gemini-4-hydrogen';
+    }
+
+    function renderHydrogenSettings() {
+        const hidden = !usesHydrogen();
+        document.getElementById('geminiHydrogenThinkingGroup').hidden = hidden;
+        document.getElementById('geminiHydrogenTokensGroup').hidden = hidden;
+    }
+
+    function collectHydrogenSettings() {
+        if (!usesHydrogen()) return {};
+        const tokens = document.getElementById('geminiHydrogenTokens').valueAsNumber;
+        if (!Number.isInteger(tokens) || tokens < 1024 || tokens > 65536) {
+            throw new Error('Hydrogen 最大输出 Token 必须是 1024–65536 的整数');
+        }
+        return {
+            gemini_hydrogen: {
+                thinking_level: document.getElementById('geminiHydrogenThinking').value,
+                max_output_tokens: tokens,
+            },
+        };
+    }
+
     async function saveSettings(extra = {}) {
         const payload = {
             enabled: document.getElementById('aiEnabled').checked,
@@ -161,6 +189,7 @@
             cloudflare_account_id: document.getElementById('clefAccountId').value.trim(),
             cloudflare_model: document.getElementById('clefModel').value,
             cloudflare_remark: document.getElementById('clefRemark').value.trim(),
+            ...collectHydrogenSettings(),
             ...extra,
         };
         const geminiKey = document.getElementById('geminiApiKey').value.trim();
@@ -240,6 +269,7 @@
             btn.title = model.display_name || model.id;
             btn.addEventListener('click', () => {
                 document.getElementById('aiModel').value = model.id;
+                renderHydrogenSettings();
                 root.querySelectorAll('.model-chip').forEach((el) => el.classList.remove('active'));
                 btn.classList.add('active');
                 showToast(`已选择模型：${model.id}`);
@@ -272,7 +302,7 @@
     async function testSettings() {
         const data = await api('/api/ai/settings/test', {
             method: 'POST',
-            body: JSON.stringify(collectCredentialOverrides()),
+            body: JSON.stringify({ ...collectCredentialOverrides(), ...collectHydrogenSettings() }),
         });
         showToast(`连接成功：${data.provider} / ${data.model}`);
     }
@@ -432,6 +462,8 @@
     }
 
     function bindEvents() {
+        document.getElementById('aiProvider').addEventListener('change', renderHydrogenSettings);
+        document.getElementById('aiModel').addEventListener('input', renderHydrogenSettings);
         document.querySelectorAll('.ai-tab').forEach((btn) => {
             btn.addEventListener('click', () => switchTab(btn.dataset.tab));
         });

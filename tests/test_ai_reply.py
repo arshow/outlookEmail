@@ -46,6 +46,7 @@ class AiReplyTestCase(unittest.TestCase):
                 'ai_reply_gemini_remark',
                 'ai_reply_deepseek_remark',
                 'ai_reply_gemini_base_url',
+                'ai_reply_gemini_hydrogen',
                 'ai_reply_deepseek_base_url',
                 'ai_reply_gemini_socks5',
                 'ai_reply_system_persona',
@@ -71,6 +72,58 @@ class AiReplyTestCase(unittest.TestCase):
         self.assertIn(b'AI', response.data)
         self.assertIn(b'clef-flash', response.data)
         self.assertIn(b'testClefBtn', response.data)
+        self.assertIn(b'gemini-4-hydrogen', response.data)
+
+    def test_hydrogen_settings_reach_connection_test_and_translation(self):
+        initial = self.client.get('/api/ai/settings').get_json()['settings']
+        self.assertEqual(initial['gemini_hydrogen'], {'thinking_level': 'medium', 'max_output_tokens': 16384})
+        saved = {'thinking_level': 'high', 'max_output_tokens': 32768}
+        response = self.client.put('/api/ai/settings', json={
+            'enabled': True,
+            'model': 'gemini-4-hydrogen',
+            'gemini_api_key': 'test-key',
+            'gemini_hydrogen': saved,
+        })
+        self.assertEqual(response.status_code, 200)
+        invalid = self.client.put('/api/ai/settings', json={
+            'model': 'gemini-2.5-flash',
+            'gemini_hydrogen': {'thinking_level': 'high', 'max_output_tokens': 64},
+        })
+        self.assertEqual(invalid.status_code, 400)
+
+        with patch('outlook_web.ai.llm.requests.post') as post:
+            post.return_value.status_code = 200
+            post.return_value.json.return_value = {
+                'candidates': [{
+                    'finishReason': 'STOP',
+                    'content': {'parts': [{'text': '{"ok":true,"provider":"gemini"}'}]},
+                }],
+            }
+            test = self.client.post('/api/ai/settings/test', json={
+                'gemini_hydrogen': {'thinking_level': 'low', 'max_output_tokens': 8192},
+            })
+            self.assertEqual(test.status_code, 200, test.get_json())
+            config = post.call_args.kwargs['json']['generationConfig']
+            self.assertEqual(config['thinkingConfig'], {'thinkingLevel': 'LOW'})
+            self.assertEqual(config['maxOutputTokens'], 8192)
+            self.assertNotIn('temperature', config)
+
+            candidate = post.return_value.json.return_value['candidates'][0]
+            candidate['content']['parts'][0]['text'] = '{"subjectZh":"你好","bodyZh":"谢谢"}'
+            translation = self.client.post('/api/ai/translate', json={'subject': 'Hello', 'text': 'Thanks'})
+            self.assertEqual(translation.get_json()['body_translation'], '谢谢')
+            self.assertIn('/gemini-4-hydrogen:generateContent', post.call_args.args[0])
+            config = post.call_args.kwargs['json']['generationConfig']
+            self.assertEqual(config['thinkingConfig'], {'thinkingLevel': 'HIGH'})
+            self.assertEqual(config['maxOutputTokens'], 32768)
+            self.assertIn('responseSchema', config)
+
+            candidate['finishReason'] = 'MAX_TOKENS'
+            truncated = self.client.post('/api/ai/translate', json={'subject': 'Hello', 'text': 'Thanks'})
+            self.assertIn('MAX_TOKENS', truncated.get_json()['error'])
+
+        current = self.client.get('/api/ai/settings').get_json()['settings']
+        self.assertEqual(current['gemini_hydrogen'], saved)
 
     def test_settings_encrypt_mask_preserve_and_provider_switch(self):
         response = self.client.put('/api/ai/settings', json={

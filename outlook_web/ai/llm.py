@@ -11,9 +11,11 @@ import requests
 from outlook_web.ai.constants import (
     DEFAULT_DEEPSEEK_BASE_URL,
     DEFAULT_GEMINI_BASE_URL,
+    GEMINI_HYDROGEN_MODEL,
     PROVIDER_DEEPSEEK,
     PROVIDER_GEMINI,
 )
+from outlook_web.ai.settings import DEFAULT_GEMINI_HYDROGEN
 
 
 def _normalize_base_url(value: str, default: str) -> str:
@@ -143,6 +145,7 @@ def call_gemini(
     socks5: Optional[Dict[str, Any]] = None,
     timeout: int = 90,
     thinking_budget: Optional[int] = None,
+    gemini_hydrogen: Optional[Dict[str, Any]] = None,
 ) -> str:
     if not api_key:
         raise ValueError('未配置 Gemini API Key')
@@ -153,18 +156,24 @@ def call_gemini(
     root = _normalize_base_url(base_url, DEFAULT_GEMINI_BASE_URL)
     url = f'{root}/v1beta/models/{quote(model_name, safe="")}:generateContent'
     family = _gemini_model_family(model_name)
+    is_hydrogen = model_name.lower() == GEMINI_HYDROGEN_MODEL
     generation_config: Dict[str, Any] = {
         'maxOutputTokens': max_output_tokens,
         'responseMimeType': 'application/json',
     }
     # Gemini 3.x rejects or degrades with explicit temperature / thinkingBudget.
-    if family != '3':
+    if family != '3' and not is_hydrogen:
         generation_config['temperature'] = temperature
     if response_schema:
         generation_config['responseSchema'] = response_schema
-    thinking_config = _build_gemini_thinking_config(model_name, thinking_budget)
-    if thinking_config:
-        generation_config['thinkingConfig'] = thinking_config
+    if is_hydrogen:
+        hydrogen = gemini_hydrogen or DEFAULT_GEMINI_HYDROGEN
+        generation_config['maxOutputTokens'] = hydrogen['max_output_tokens']
+        generation_config['thinkingConfig'] = {'thinkingLevel': hydrogen['thinking_level'].upper()}
+    else:
+        thinking_config = _build_gemini_thinking_config(model_name, thinking_budget)
+        if thinking_config:
+            generation_config['thinkingConfig'] = thinking_config
 
     body = {
         'contents': [{'role': 'user', 'parts': [{'text': prompt}]}],
@@ -206,6 +215,8 @@ def call_gemini(
         finish_reason = str(first.get('finishReason') or '')
         parts = ((first.get('content') or {}).get('parts') or [])
         text_parts.extend(_iter_gemini_text_parts(parts))
+    if is_hydrogen and finish_reason == 'MAX_TOKENS':
+        raise RuntimeError('Gemini Hydrogen 输出达到上限（MAX_TOKENS），请提高最大输出 Token 或降低思考等级')
     text = ''.join(text_parts).strip()
     if not text:
         raise RuntimeError(f'Gemini 未返回内容（{finish_reason or "empty_candidates"}）')
@@ -284,6 +295,7 @@ def call_structured_model(
     deepseek_base_url: str = '',
     gemini_socks5: Optional[Dict[str, Any]] = None,
     thinking_budget: Optional[int] = None,
+    gemini_hydrogen: Optional[Dict[str, Any]] = None,
 ) -> str:
     provider_name = str(provider or '').strip().lower()
     if provider_name == PROVIDER_DEEPSEEK:
@@ -306,6 +318,7 @@ def call_structured_model(
             base_url=gemini_base_url,
             socks5=gemini_socks5,
             thinking_budget=thinking_budget,
+            gemini_hydrogen=gemini_hydrogen,
         )
     raise ValueError(f'不支持的 AI 提供商: {provider}')
 
@@ -459,6 +472,7 @@ def list_available_models(settings: Dict[str, Any], provider: Optional[str] = No
 
 def test_provider_connection(settings: Dict[str, Any], provider: Optional[str] = None) -> Dict[str, Any]:
     provider_name = str(provider or settings.get('provider') or PROVIDER_GEMINI).strip().lower()
+    is_hydrogen = False
     prompt = (
         'Return only JSON object {"ok":true,"provider":"'
         + provider_name
@@ -475,6 +489,7 @@ def test_provider_connection(settings: Dict[str, Any], provider: Optional[str] =
     if provider_name == PROVIDER_GEMINI:
         api_key = str(settings.get('gemini_api_key') or '')
         model = str(settings.get('model') or '')
+        is_hydrogen = model.lower() == GEMINI_HYDROGEN_MODEL
         text = call_gemini(
             api_key=api_key,
             model=model,
@@ -486,6 +501,7 @@ def test_provider_connection(settings: Dict[str, Any], provider: Optional[str] =
             socks5=_resolve_socks5_from_settings(settings),
             timeout=45,
             thinking_budget=0,
+            gemini_hydrogen=settings.get('gemini_hydrogen'),
         )
     elif provider_name == PROVIDER_DEEPSEEK:
         api_key = str(settings.get('deepseek_api_key') or '')
@@ -506,4 +522,8 @@ def test_provider_connection(settings: Dict[str, Any], provider: Optional[str] =
         parsed = json.loads(text)
     except Exception:
         parsed = {'raw': text}
+    if is_hydrogen and (
+        not isinstance(parsed, dict) or parsed.get('ok') is not True or parsed.get('provider') != provider_name
+    ):
+        raise RuntimeError('Gemini Hydrogen 未返回预期的连接测试 JSON')
     return {'success': True, 'provider': provider_name, 'model': settings.get('model'), 'response': parsed}
