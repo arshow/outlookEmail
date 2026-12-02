@@ -106,6 +106,85 @@ body {
     margin: 0 0 14px;
 }
 
+.ai-settings-heading {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: center;
+    gap: 8px 16px;
+}
+
+.ai-settings-heading > h2,
+.ai-settings-heading > h3 {
+    margin: 0;
+    font-size: 1rem;
+}
+
+.ai-model-grid {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
+    align-items: start;
+    margin-top: 14px;
+}
+
+.ai-model-field {
+    display: grid;
+    gap: 6px;
+    min-width: 0;
+}
+
+.ai-hydrogen {
+    margin: 14px 0 0;
+    padding: 12px 14px 14px;
+    min-inline-size: 0;
+    border: 1px solid var(--ai-border);
+    border-radius: 10px;
+    background: var(--ai-bg);
+}
+
+.ai-hydrogen legend {
+    padding: 0 6px;
+    font-size: 0.9rem;
+    font-weight: 600;
+}
+
+.ai-hydrogen-grid {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 14px;
+}
+
+.ai-provider-grid {
+    align-items: start;
+    margin-top: 12px;
+}
+
+.ai-provider-card {
+    display: grid;
+    gap: 12px;
+    padding: 14px;
+    min-width: 0;
+    border: 1px solid var(--ai-border);
+    border-radius: 10px;
+}
+
+.ai-proxy {
+    border-top: 1px solid var(--ai-border);
+    padding-top: 10px;
+}
+
+.ai-proxy summary {
+    cursor: pointer;
+    font-size: 0.9rem;
+}
+
+.ai-proxy summary .hint {
+    margin-left: 8px;
+}
+
+.ai-proxy .ai-grid {
+    margin-top: 12px;
+}
+
 label {
     display: flex;
     flex-direction: column;
@@ -160,6 +239,12 @@ textarea { min-height: 96px; resize: vertical; }
     color: #fff;
 }
 
+.btn.ai-key-action {
+    justify-self: start;
+    color: var(--ai-danger);
+    font-size: 0.85rem;
+}
+
 .btn-row {
     display: flex;
     flex-wrap: wrap;
@@ -193,6 +278,11 @@ textarea { min-height: 96px; resize: vertical; }
     border: 1px solid var(--ai-border);
     border-radius: 8px;
     background: #fafafa;
+}
+
+.model-list[hidden],
+#aiModelListHint:empty {
+    display: none;
 }
 
 .model-chip {
@@ -307,4 +397,10 @@ textarea { min-height: 96px; resize: vertical; }
 @media (max-width: 800px) {
     .ai-grid { grid-template-columns: 1fr; }
     .ai-header { flex-direction: column; align-items: flex-start; }
+}
+
+@media (max-width: 580px) {
+    .ai-shell { padding-inline: 12px; }
+    .ai-panel { padding: 14px; }
+    .ai-hydrogen-grid { grid-template-columns: 1fr; }
 }

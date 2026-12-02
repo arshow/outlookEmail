@@ -27,117 +27,158 @@
         </div>
 
         <section class="ai-panel active" id="panel-settings">
-            <div class="ai-grid">
-                <label class="inline-check full">
-                    <input type="checkbox" id="aiEnabled">
-                    <span>启用 AI 智能回复</span>
-                </label>
-                <label>
-                    提供商
-                    <select id="aiProvider">
-                        <option value="gemini">Gemini</option>
-                        <option value="deepseek">DeepSeek</option>
-                    </select>
-                </label>
-                <label>
-                    模型 ID
-                    <div class="model-id-row">
-                        <input type="text" id="aiModel" name="ai-model-id" list="aiModelPresets" placeholder="gemini-3.8-flash / gemini-2.5-flash" autocomplete="off" data-1p-ignore data-lpignore="true" data-form-type="other">
-                        <button class="btn" type="button" id="fetchModelsBtn">读取可用模型</button>
-                    </div>
-                    <datalist id="aiModelPresets">
-                        <option value="gemini-4-hydrogen"></option>
-                        <option value="gemini-3.8-flash"></option>
-                        <option value="gemini-3.7-flash"></option>
-                        <option value="gemini-2.5-flash"></option>
-                        <option value="gemini-2.0-flash"></option>
-                        <option value="deepseek-chat"></option>
-                        <option value="deepseek-reasoner"></option>
-                    </datalist>
-                    <div class="model-list" id="aiModelList" hidden></div>
-                    <span class="hint" id="aiModelListHint"></span>
-                </label>
-                <label id="geminiHydrogenThinkingGroup" hidden>
-                    Hydrogen 智能回复思考等级
-                    <select id="geminiHydrogenThinking">
-                        <option value="low">low</option>
-                        <option value="medium" selected>medium（默认）</option>
-                        <option value="high">high</option>
-                        <option value="xhigh">xhigh</option>
-                    </select>
-                    <span class="hint">用于邮件分析、生成回复、润色和测试连接。</span>
-                </label>
-                <label id="geminiHydrogenTranslationThinkingGroup" hidden>
-                    Hydrogen AI 翻译思考等级
-                    <select id="geminiHydrogenTranslationThinking">
-                        <option value="low" selected>low（默认）</option>
-                        <option value="medium">medium</option>
-                        <option value="high">high</option>
-                        <option value="xhigh">xhigh</option>
-                    </select>
-                    <span class="hint">用于邮件翻译和回复草稿的翻译。</span>
-                </label>
-                <label id="geminiHydrogenTokensGroup" hidden>
-                    Hydrogen 最大输出 Token
-                    <input type="number" id="geminiHydrogenTokens" min="1024" max="65536" step="1" value="16384">
-                    <span class="hint">两种用途共用此上限，包含思考与实际输出。</span>
-                </label>
-                <label id="geminiKeyGroup">
-                    Gemini API Key
-                    <input type="text" id="geminiApiKey" name="gemini-api-key" placeholder="留空表示保留已有 Key" autocomplete="off" data-1p-ignore data-lpignore="true" data-form-type="other">
-                    <span class="hint" id="geminiKeyHint"></span>
-                    <span class="hint">Key 留空 -> 保留原有 Key 不变</span>
-                    <span>备注</span>
-                    <input type="text" id="geminiRemark" name="gemini-remark" placeholder="例如：主 Key / gemini-3.8-flash" autocomplete="off" data-1p-ignore data-lpignore="true" data-form-type="other">
-                </label>
-                <label id="deepseekKeyGroup">
-                    DeepSeek API Key
-                    <input type="text" id="deepseekApiKey" name="deepseek-api-key" placeholder="留空表示保留已有 Key" autocomplete="off" data-1p-ignore data-lpignore="true" data-form-type="other">
-                    <span class="hint" id="deepseekKeyHint"></span>
-                    <span class="hint">Key 留空 -> 保留原有 Key 不变</span>
-                    <span>备注</span>
-                    <input type="text" id="deepseekRemark" name="deepseek-remark" placeholder="例如：备用 Key / deepseek-chat" autocomplete="off" data-1p-ignore data-lpignore="true" data-form-type="other">
-                </label>
-                <label>
-                    Gemini Base URL
-                    <input type="text" id="geminiBaseUrl" name="gemini-base-url" placeholder="https://generativelanguage.googleapis.com" autocomplete="off" data-1p-ignore data-lpignore="true" data-form-type="other">
-                </label>
-                <label>
-                    DeepSeek Base URL
-                    <input type="text" id="deepseekBaseUrl" name="deepseek-base-url" placeholder="https://api.deepseek.com" autocomplete="off" data-1p-ignore data-lpignore="true" data-form-type="other">
-                </label>
-                <label class="full">
-                    系统人设（可选）
-                    <textarea id="systemPersona" placeholder="例如：你是品牌客服，语气专业简洁。"></textarea>
-                </label>
-                <div class="full quick-instruction-editor">
-                    <div>快捷指令</div>
-                    <span class="hint">名称显示在回复窗口按钮上，可以改成任意叫法。点击按钮会把右侧内容填入指令框。</span>
-                    <div id="quickInstructionList"></div>
-                    <button class="btn" type="button" id="addQuickInstructionBtn">添加指令</button>
+            <section aria-labelledby="ai-model-heading">
+                <div class="ai-settings-heading">
+                    <h2 id="ai-model-heading">模型与参数</h2>
+                    <label class="inline-check">
+                        <input type="checkbox" id="aiEnabled">
+                        <span>启用智能回复和 AI 翻译</span>
+                    </label>
                 </div>
-                <label class="inline-check full">
-                    <input type="checkbox" id="geminiSocksEnabled">
-                    <span>启用 Gemini SOCKS5 代理</span>
-                </label>
-                <label>
-                    SOCKS5 主机
-                    <input type="text" id="geminiSocksHost" name="gemini-socks-host" autocomplete="off" data-1p-ignore data-lpignore="true" data-form-type="other">
-                </label>
-                <label>
-                    SOCKS5 端口
-                    <input type="number" id="geminiSocksPort" name="gemini-socks-port" min="1" max="65535" autocomplete="off" data-1p-ignore data-lpignore="true" data-form-type="other">
-                </label>
-                <label>
-                    SOCKS5 用户名
-                    <input type="text" id="geminiSocksUser" name="gemini-socks-user" autocomplete="off" data-1p-ignore data-lpignore="true" data-form-type="other">
-                </label>
-                <label>
-                    SOCKS5 密码
-                    <input type="password" id="geminiSocksPass" name="gemini-socks-pass" placeholder="留空表示保留已有密码" autocomplete="new-password" data-1p-ignore data-lpignore="true" data-form-type="other">
-                    <span class="hint" id="geminiSocksPassHint"></span>
-                </label>
-            </div>
+                <div class="ai-grid ai-model-grid">
+                    <label>
+                        提供商
+                        <select id="aiProvider">
+                            <option value="gemini">Gemini</option>
+                            <option value="deepseek">DeepSeek</option>
+                        </select>
+                    </label>
+                    <div class="ai-model-field">
+                        <label for="aiModel">模型 ID</label>
+                        <div class="model-id-row">
+                            <input type="text" id="aiModel" name="ai-model-id" list="aiModelPresets" placeholder="gemini-3.8-flash / gemini-2.5-flash" autocomplete="off" data-1p-ignore data-lpignore="true" data-form-type="other">
+                            <button class="btn" type="button" id="fetchModelsBtn">读取可用模型</button>
+                        </div>
+                        <datalist id="aiModelPresets">
+                            <option value="gemini-4-hydrogen"></option>
+                            <option value="gemini-3.8-flash"></option>
+                            <option value="gemini-3.7-flash"></option>
+                            <option value="gemini-2.5-flash"></option>
+                            <option value="gemini-2.0-flash"></option>
+                            <option value="deepseek-chat"></option>
+                            <option value="deepseek-reasoner"></option>
+                        </datalist>
+                        <div class="model-list" id="aiModelList" hidden></div>
+                        <span class="hint" id="aiModelListHint"></span>
+                    </div>
+                </div>
+                <fieldset class="ai-hydrogen" id="geminiHydrogenGroup" hidden>
+                    <legend>Hydrogen 生成参数</legend>
+                    <div class="ai-hydrogen-grid">
+                        <label>
+                            智能回复思考等级
+                            <select id="geminiHydrogenThinking">
+                                <option value="low">low</option>
+                                <option value="medium" selected>medium（默认）</option>
+                                <option value="high">high</option>
+                                <option value="xhigh">xhigh</option>
+                            </select>
+                            <span class="hint">用于邮件分析、生成回复、润色和测试连接。</span>
+                        </label>
+                        <label>
+                            AI 翻译思考等级
+                            <select id="geminiHydrogenTranslationThinking">
+                                <option value="low" selected>low（默认）</option>
+                                <option value="medium">medium</option>
+                                <option value="high">high</option>
+                                <option value="xhigh">xhigh</option>
+                            </select>
+                            <span class="hint">用于邮件翻译和回复草稿的翻译。</span>
+                        </label>
+                        <label>
+                            最大输出 Token
+                            <input type="number" id="geminiHydrogenTokens" min="1024" max="65536" step="1" value="16384">
+                            <span class="hint">两种用途共用此上限，包含思考与实际输出。</span>
+                        </label>
+                    </div>
+                </fieldset>
+            </section>
+
+            <section class="ai-section" aria-labelledby="ai-connections-heading">
+                <h2 id="ai-connections-heading">服务商连接</h2>
+                <div class="ai-grid ai-provider-grid">
+                    <section class="ai-provider-card" aria-labelledby="ai-gemini-heading">
+                        <div class="ai-settings-heading">
+                            <h3 id="ai-gemini-heading">Gemini</h3>
+                            <span class="hint" id="geminiKeyHint"></span>
+                        </div>
+                        <label>
+                            API Key
+                            <input type="text" id="geminiApiKey" name="gemini-api-key" placeholder="留空表示保留已有 Key" autocomplete="off" data-1p-ignore data-lpignore="true" data-form-type="other">
+                        </label>
+                        <label>
+                            Base URL
+                            <input type="text" id="geminiBaseUrl" name="gemini-base-url" placeholder="https://generativelanguage.googleapis.com" autocomplete="off" data-1p-ignore data-lpignore="true" data-form-type="other">
+                        </label>
+                        <label>
+                            备注
+                            <input type="text" id="geminiRemark" name="gemini-remark" placeholder="例如：主 Key / gemini-4-hydrogen" autocomplete="off" data-1p-ignore data-lpignore="true" data-form-type="other">
+                        </label>
+                        <details class="ai-proxy">
+                            <summary>SOCKS5 代理<span class="hint" id="geminiSocksStatus"></span></summary>
+                            <div class="ai-grid">
+                                <label class="inline-check full">
+                                    <input type="checkbox" id="geminiSocksEnabled">
+                                    <span>启用代理</span>
+                                </label>
+                                <label>
+                                    主机
+                                    <input type="text" id="geminiSocksHost" name="gemini-socks-host" autocomplete="off" data-1p-ignore data-lpignore="true" data-form-type="other">
+                                </label>
+                                <label>
+                                    端口
+                                    <input type="number" id="geminiSocksPort" name="gemini-socks-port" min="1" max="65535" autocomplete="off" data-1p-ignore data-lpignore="true" data-form-type="other">
+                                </label>
+                                <label>
+                                    用户名
+                                    <input type="text" id="geminiSocksUser" name="gemini-socks-user" autocomplete="off" data-1p-ignore data-lpignore="true" data-form-type="other">
+                                </label>
+                                <label>
+                                    密码
+                                    <input type="password" id="geminiSocksPass" name="gemini-socks-pass" placeholder="留空保留已有密码" autocomplete="new-password" data-1p-ignore data-lpignore="true" data-form-type="other">
+                                    <span class="hint" id="geminiSocksPassHint"></span>
+                                </label>
+                            </div>
+                        </details>
+                        <button class="btn ai-key-action" type="button" id="clearGeminiKeyBtn">清空 Gemini Key</button>
+                    </section>
+                    <section class="ai-provider-card" aria-labelledby="ai-deepseek-heading">
+                        <div class="ai-settings-heading">
+                            <h3 id="ai-deepseek-heading">DeepSeek</h3>
+                            <span class="hint" id="deepseekKeyHint"></span>
+                        </div>
+                        <label>
+                            API Key
+                            <input type="text" id="deepseekApiKey" name="deepseek-api-key" placeholder="留空表示保留已有 Key" autocomplete="off" data-1p-ignore data-lpignore="true" data-form-type="other">
+                        </label>
+                        <label>
+                            Base URL
+                            <input type="text" id="deepseekBaseUrl" name="deepseek-base-url" placeholder="https://api.deepseek.com" autocomplete="off" data-1p-ignore data-lpignore="true" data-form-type="other">
+                        </label>
+                        <label>
+                            备注
+                            <input type="text" id="deepseekRemark" name="deepseek-remark" placeholder="例如：备用 Key / deepseek-chat" autocomplete="off" data-1p-ignore data-lpignore="true" data-form-type="other">
+                        </label>
+                        <button class="btn ai-key-action" type="button" id="clearDeepseekKeyBtn">清空 DeepSeek Key</button>
+                    </section>
+                </div>
+            </section>
+
+            <section class="ai-section" aria-labelledby="ai-reply-heading">
+                <h2 id="ai-reply-heading">回复设置</h2>
+                <div class="ai-grid">
+                    <label class="full">
+                        系统人设（可选）
+                        <textarea id="systemPersona" placeholder="例如：你是品牌客服，语气专业简洁。"></textarea>
+                    </label>
+                    <div class="full quick-instruction-editor">
+                        <div>快捷指令</div>
+                        <span class="hint">名称显示在回复窗口按钮上，可以改成任意叫法。点击按钮会把右侧内容填入指令框。</span>
+                        <div id="quickInstructionList"></div>
+                        <button class="btn" type="button" id="addQuickInstructionBtn">添加指令</button>
+                    </div>
+                </div>
+            </section>
             <div class="ai-section">
                 <h2>Cloudflare Clef 决策模型</h2>
                 <p class="hint">clef-flash 只做分类 / 评分 / 是否判断，不能写回复或翻译。智能回复仍使用上方 Gemini / DeepSeek。</p>
@@ -164,14 +205,14 @@
                         <input type="text" id="clefRemark" name="clef-remark" placeholder="例如：主账号 / Workers AI" autocomplete="off" data-1p-ignore data-lpignore="true" data-form-type="other">
                     </label>
                 </div>
+                <div class="btn-row">
+                    <button class="btn" type="button" id="testClefBtn">测试 Clef</button>
+                    <button class="btn ai-key-action" type="button" id="clearClefTokenBtn">清空 Clef Token</button>
+                </div>
             </div>
             <div class="btn-row">
                 <button class="btn btn-primary" type="button" id="saveSettingsBtn">保存设置</button>
                 <button class="btn" type="button" id="testSettingsBtn">测试当前提供商</button>
-                <button class="btn" type="button" id="testClefBtn">测试 Clef</button>
-                <button class="btn btn-danger" type="button" id="clearGeminiKeyBtn">清空 Gemini Key</button>
-                <button class="btn btn-danger" type="button" id="clearDeepseekKeyBtn">清空 DeepSeek Key</button>
-                <button class="btn btn-danger" type="button" id="clearClefTokenBtn">清空 Clef Token</button>
             </div>
             <p class="hint" style="margin-top:12px;">上下文「仅本封 / 联系人本地历史」在回复窗口按次选择，不在此页配置。</p>
         </section>

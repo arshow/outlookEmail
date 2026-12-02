@@ -74,6 +74,7 @@
         document.getElementById('deepseekKeyHint').textContent = s.deepseek_api_key ? '已配置' : '未配置';
         const socks = s.gemini_socks5 || {};
         document.getElementById('geminiSocksEnabled').checked = !!socks.enabled;
+        renderGeminiProxyStatus();
         document.getElementById('geminiSocksHost').value = socks.hostname || '';
         document.getElementById('geminiSocksPort').value = socks.port || '';
         document.getElementById('geminiSocksUser').value = socks.username || '';
@@ -150,10 +151,12 @@
     }
 
     function renderHydrogenSettings() {
-        const hidden = !usesHydrogen();
-        document.getElementById('geminiHydrogenThinkingGroup').hidden = hidden;
-        document.getElementById('geminiHydrogenTranslationThinkingGroup').hidden = hidden;
-        document.getElementById('geminiHydrogenTokensGroup').hidden = hidden;
+        document.getElementById('geminiHydrogenGroup').hidden = !usesHydrogen();
+    }
+
+    function renderGeminiProxyStatus() {
+        const enabled = document.getElementById('geminiSocksEnabled').checked;
+        document.getElementById('geminiSocksStatus').textContent = enabled ? '开启' : '关闭';
     }
 
     function collectHydrogenSettings() {
@@ -468,6 +471,7 @@
     function bindEvents() {
         document.getElementById('aiProvider').addEventListener('change', renderHydrogenSettings);
         document.getElementById('aiModel').addEventListener('input', renderHydrogenSettings);
+        document.getElementById('geminiSocksEnabled').addEventListener('change', renderGeminiProxyStatus);
         document.querySelectorAll('.ai-tab').forEach((btn) => {
             btn.addEventListener('click', () => switchTab(btn.dataset.tab));
         });
