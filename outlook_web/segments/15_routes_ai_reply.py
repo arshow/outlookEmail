@@ -215,7 +215,10 @@ def api_ai_settings_test():
     _apply_ai_settings_overrides(settings, data)
     try:
         if 'gemini_hydrogen' in data:
-            settings['gemini_hydrogen'] = validate_gemini_hydrogen(data['gemini_hydrogen'])
+            settings['gemini_hydrogen'] = validate_gemini_hydrogen(
+                data['gemini_hydrogen'],
+                default_translation_level=settings['gemini_hydrogen']['translation_thinking_level'],
+            )
         result = test_provider_connection(settings, provider=provider or None)
         return jsonify(result)
     except Exception as exc:

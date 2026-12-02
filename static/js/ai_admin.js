@@ -59,6 +59,8 @@
         document.getElementById('aiProvider').value = s.provider || 'gemini';
         document.getElementById('aiModel').value = s.model || '';
         document.getElementById('geminiHydrogenThinking').value = s.gemini_hydrogen.thinking_level;
+        document.getElementById('geminiHydrogenTranslationThinking').value =
+            s.gemini_hydrogen.translation_thinking_level;
         document.getElementById('geminiHydrogenTokens').value = s.gemini_hydrogen.max_output_tokens;
         renderHydrogenSettings();
         document.getElementById('geminiBaseUrl').value = s.gemini_base_url || '';
@@ -150,6 +152,7 @@
     function renderHydrogenSettings() {
         const hidden = !usesHydrogen();
         document.getElementById('geminiHydrogenThinkingGroup').hidden = hidden;
+        document.getElementById('geminiHydrogenTranslationThinkingGroup').hidden = hidden;
         document.getElementById('geminiHydrogenTokensGroup').hidden = hidden;
     }
 
@@ -162,6 +165,7 @@
         return {
             gemini_hydrogen: {
                 thinking_level: document.getElementById('geminiHydrogenThinking').value,
+                translation_thinking_level: document.getElementById('geminiHydrogenTranslationThinking').value,
                 max_output_tokens: tokens,
             },
         };

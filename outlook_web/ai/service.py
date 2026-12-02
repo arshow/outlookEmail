@@ -67,6 +67,16 @@ def _coerce_translation_payload(raw_text: str, provider: str) -> Dict[str, Any]:
     raise ValueError(error_message)
 
 
+def _translation_hydrogen_settings(credentials: Dict[str, Any]) -> Optional[Dict[str, Any]]:
+    hydrogen = credentials.get('gemini_hydrogen')
+    if hydrogen is None:
+        return None
+    return {
+        'thinking_level': hydrogen['translation_thinking_level'],
+        'max_output_tokens': hydrogen['max_output_tokens'],
+    }
+
+
 def _translate_reply_zh(credentials: Dict[str, Any], reply_text: str) -> str:
     prompt = build_translate_zh_prompt(reply_text)
     text = call_structured_model(
@@ -84,7 +94,7 @@ def _translate_reply_zh(credentials: Dict[str, Any], reply_text: str) -> str:
         gemini_base_url=credentials['gemini_base_url'],
         deepseek_base_url=credentials['deepseek_base_url'],
         gemini_socks5=credentials.get('gemini_socks5'),
-        gemini_hydrogen=credentials.get('gemini_hydrogen'),
+        gemini_hydrogen=_translation_hydrogen_settings(credentials),
         thinking_budget=0,
     )
     parsed = _coerce_translation_payload(text, credentials['provider'])
@@ -151,7 +161,7 @@ def translate_email_to_zh(
         gemini_base_url=credentials['gemini_base_url'],
         deepseek_base_url=credentials['deepseek_base_url'],
         gemini_socks5=credentials.get('gemini_socks5'),
-        gemini_hydrogen=credentials.get('gemini_hydrogen'),
+        gemini_hydrogen=_translation_hydrogen_settings(credentials),
         thinking_budget=0,
     )
     parsed = _coerce_translation_payload(raw_text, credentials['provider'])
@@ -424,6 +434,10 @@ def refine_reply(
             analysis=analysis,
             instruction=instruction,
         )
+        hydrogen = (
+            _translation_hydrogen_settings(credentials) if mode_name == 'translate'
+            else credentials.get('gemini_hydrogen')
+        )
         raw_text = call_structured_model(
             provider=credentials['provider'],
             api_key=credentials['api_key'],
@@ -435,7 +449,7 @@ def refine_reply(
             gemini_base_url=credentials['gemini_base_url'],
             deepseek_base_url=credentials['deepseek_base_url'],
             gemini_socks5=credentials.get('gemini_socks5'),
-            gemini_hydrogen=credentials.get('gemini_hydrogen'),
+            gemini_hydrogen=hydrogen,
         )
         parsed = parse_json_text(raw_text, f"{credentials['provider']} 返回了无效改写 JSON")
         result = normalize_refined_reply(parsed, fallback_language=language)

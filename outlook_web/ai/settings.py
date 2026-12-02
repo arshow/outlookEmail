@@ -41,19 +41,40 @@ from outlook_web.ai.constants import (
 )
 
 
-DEFAULT_GEMINI_HYDROGEN = {'thinking_level': 'medium', 'max_output_tokens': 16384}
+DEFAULT_GEMINI_HYDROGEN = {
+    'thinking_level': 'medium',
+    'translation_thinking_level': 'low',
+    'max_output_tokens': 16384,
+}
+GEMINI_HYDROGEN_THINKING_LEVELS = ('low', 'medium', 'high', 'xhigh')
 
 
-def validate_gemini_hydrogen(value: Any) -> Dict[str, Any]:
+def validate_gemini_hydrogen(
+    value: Any, *, default_translation_level: str = DEFAULT_GEMINI_HYDROGEN['translation_thinking_level'],
+) -> Dict[str, Any]:
     if not isinstance(value, dict):
         raise ValueError('Hydrogen 参数必须是对象')
     level = value.get('thinking_level')
-    if level not in ('low', 'medium', 'high', 'xhigh'):
-        raise ValueError('Hydrogen 思考等级必须是 low、medium、high 或 xhigh')
+    if level not in GEMINI_HYDROGEN_THINKING_LEVELS:
+        raise ValueError('Hydrogen 智能回复思考等级必须是 low、medium、high 或 xhigh')
+    translation_level = value.get('translation_thinking_level', default_translation_level)
+    if translation_level not in GEMINI_HYDROGEN_THINKING_LEVELS:
+        raise ValueError('Hydrogen AI 翻译思考等级必须是 low、medium、high 或 xhigh')
     tokens = value.get('max_output_tokens')
     if type(tokens) is not int or not 1024 <= tokens <= 65536:
         raise ValueError('Hydrogen 最大输出 Token 必须是 1024–65536 的整数')
-    return {'thinking_level': level, 'max_output_tokens': tokens}
+    return {
+        'thinking_level': level,
+        'translation_thinking_level': translation_level,
+        'max_output_tokens': tokens,
+    }
+
+
+def _load_gemini_hydrogen(get_setting: Callable[[str, str], str]) -> Dict[str, Any]:
+    try:
+        return validate_gemini_hydrogen(json.loads(get_setting(SETTING_GEMINI_HYDROGEN, '') or 'null'))
+    except ValueError:
+        return DEFAULT_GEMINI_HYDROGEN.copy()
 
 
 def _truthy(value: Any) -> bool:
@@ -164,11 +185,6 @@ def get_ai_reply_settings(
     except ValueError:
         cloudflare_model = DEFAULT_CLEF_MODEL
     cloudflare_account_id = str(get_setting(SETTING_CLOUDFLARE_ACCOUNT_ID, '') or '').strip()
-    try:
-        hydrogen = validate_gemini_hydrogen(json.loads(get_setting(SETTING_GEMINI_HYDROGEN, '') or '{}'))
-    except ValueError:
-        hydrogen = DEFAULT_GEMINI_HYDROGEN.copy()
-
     public_socks = {
         'enabled': socks['enabled'],
         'hostname': socks['hostname'],
@@ -182,7 +198,7 @@ def get_ai_reply_settings(
         'provider': provider,
         'model': model,
         'gemini_base_url': str(get_setting(SETTING_GEMINI_BASE_URL, DEFAULT_GEMINI_BASE_URL) or DEFAULT_GEMINI_BASE_URL).strip(),
-        'gemini_hydrogen': hydrogen,
+        'gemini_hydrogen': _load_gemini_hydrogen(get_setting),
         'deepseek_base_url': str(get_setting(SETTING_DEEPSEEK_BASE_URL, DEFAULT_DEEPSEEK_BASE_URL) or DEFAULT_DEEPSEEK_BASE_URL).strip(),
         'system_persona': str(get_setting(SETTING_SYSTEM_PERSONA, '') or ''),
         'quick_instructions': normalize_quick_instructions(get_setting(SETTING_QUICK_INSTRUCTIONS, '')),
@@ -273,7 +289,10 @@ def resolve_runtime_credentials(settings: Dict[str, Any], provider: Optional[str
         'system_persona': settings.get('system_persona') or '',
     }
     if provider_name == PROVIDER_GEMINI and model.lower() == GEMINI_HYDROGEN_MODEL:
-        credentials['gemini_hydrogen'] = settings.get('gemini_hydrogen') or DEFAULT_GEMINI_HYDROGEN.copy()
+        credentials['gemini_hydrogen'] = {
+            **DEFAULT_GEMINI_HYDROGEN,
+            **(settings.get('gemini_hydrogen') or {}),
+        }
     return credentials
 
 
@@ -286,7 +305,12 @@ def save_ai_reply_settings(
     set_setting_encrypted: Callable[[str, str], bool],
 ) -> Dict[str, Any]:
     updated = []
-    hydrogen = validate_gemini_hydrogen(data['gemini_hydrogen']) if 'gemini_hydrogen' in data else None
+    hydrogen = None
+    if 'gemini_hydrogen' in data:
+        hydrogen = validate_gemini_hydrogen(
+            data['gemini_hydrogen'],
+            default_translation_level=_load_gemini_hydrogen(get_setting)['translation_thinking_level'],
+        )
 
     if 'enabled' in data:
         value = 'true' if _truthy(data.get('enabled')) else 'false'
