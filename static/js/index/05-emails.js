@@ -305,9 +305,15 @@
 
         let statusFilterOverrideEmails = null;
         let statusFilterHydrateSeq = 0;
+        const openedUnreadEmailKeys = new Set();
 
         function clearEmailStatusFilterOverride() {
             statusFilterOverrideEmails = null;
+            openedUnreadEmailKeys.clear();
+        }
+
+        function staysInUnreadEmailList(email) {
+            return isEmailUnread(email) || openedUnreadEmailKeys.has(getEmailSelectionKey(email));
         }
 
         let currentEmailKeyword = '';
@@ -436,7 +442,7 @@
             let list = normalizeEmailListItems(Array.isArray(baseEmails) ? baseEmails : []);
             const filter = String(currentEmailStatusFilter || 'all').trim().toLowerCase();
             if (filter === 'unread') {
-                list = list.filter(email => isEmailUnread(email));
+                list = list.filter(staysInUnreadEmailList);
             } else if (filter === 'read') {
                 list = list.filter(email => !isEmailUnread(email));
             } else if (filter === 'flagged') {
@@ -2137,7 +2143,7 @@
             } else if (isTempEmailGroup) {
                 getTempEmailDetail(emailId, emailIndex);
             } else {
-                selectEmail(emailId, emailIndex);
+                selectEmail(emailId, emailIndex, emailItem.dataset.emailSelectionKey);
             }
         }
 
@@ -2545,7 +2551,7 @@
                     if (key) {
                         updatedKeys.add(key);
                     }
-                    if (item.id != null) {
+                    if (item.id != null && (!key || !isAggregatedInboxMode())) {
                         updatedIds.add(String(item.id));
                     }
                     return;
@@ -2564,6 +2570,7 @@
             };
 
             const unreadDeltasByAccountId = new Map();
+            const countedEmailKeys = new Set();
             const resolveUnreadAccountId = (email) => {
                 const directId = Number(email?.account_id);
                 if (Number.isFinite(directId) && directId > 0) {
@@ -2599,6 +2606,11 @@
                 if (wasUnread === willBeUnread) {
                     return;
                 }
+                const key = `${accountId}::${getEmailMessageStableKey(email)}`;
+                if (countedEmailKeys.has(key)) {
+                    return;
+                }
+                countedEmailKeys.add(key);
                 const delta = willBeUnread ? 1 : -1;
                 unreadDeltasByAccountId.set(
                     accountId,
@@ -2606,7 +2618,7 @@
                 );
             };
 
-            const applyToEmailList = (emails, trackDelta = false) => {
+            const applyToEmailList = (emails, trackDelta = true) => {
                 if (!Array.isArray(emails)) {
                     return;
                 }
@@ -2621,13 +2633,14 @@
                 });
             };
 
-            applyToEmailList(currentEmails, true);
+            applyToEmailList(currentEmails);
             applyToEmailList(statusFilterOverrideEmails);
+            applyToEmailList(keywordSearchEmails);
             if (
                 String(currentEmailStatusFilter || '').trim().toLowerCase() === 'unread'
                 && Array.isArray(statusFilterOverrideEmails)
             ) {
-                statusFilterOverrideEmails = statusFilterOverrideEmails.filter(email => isEmailUnread(email));
+                statusFilterOverrideEmails = statusFilterOverrideEmails.filter(staysInUnreadEmailList);
                 if (!statusFilterOverrideEmails.length) {
                     statusFilterOverrideEmails = null;
                 }
@@ -2646,7 +2659,7 @@
                 if (![...cachePrefixes].some(prefix => cacheKey.startsWith(prefix))) {
                     return;
                 }
-                applyToEmailList(cacheValue?.emails);
+                applyToEmailList(cacheValue?.emails, false);
             });
 
             if (currentEmailDetail && (
@@ -2682,7 +2695,7 @@
             return groups;
         }
 
-        async function requestMarkEmailsAsRead(items, { silent = false, isRead = true } = {}) {
+        async function requestMarkEmailsAsRead(items, { silent = false, isRead = true, keepInUnreadList = false } = {}) {
             const targetIsRead = isRead !== false;
             const actionLabel = targetIsRead ? '已读' : '未读';
             const groupedItems = groupEmailActionItemsByAccount(items);
@@ -2713,6 +2726,11 @@
             normalizedItems.forEach(item => {
                 const pendingKey = getEmailSelectionKey(item) || String(item.id);
                 pendingReadEmailIds.add(pendingKey);
+                if (targetIsRead && keepInUnreadList && currentEmailStatusFilter === 'unread') {
+                    openedUnreadEmailKeys.add(pendingKey);
+                } else {
+                    openedUnreadEmailKeys.delete(pendingKey);
+                }
             });
             applyEmailReadState(normalizedItems, targetIsRead);
             renderEmailList(currentEmails);
@@ -3726,8 +3744,8 @@
         }
 
         // 选择邮件
-        async function selectEmail(messageId, index) {
-            const selectedEmail = findEmailForListAction(messageId, index);
+        async function selectEmail(messageId, index, clickedKey) {
+            const selectedEmail = findEmailForListAction(clickedKey || messageId, index);
             const selectionKey = selectedEmail ? getEmailSelectionKey(selectedEmail) : String(messageId || '');
             currentEmailId = selectionKey || messageId;
             const requestFolder = currentFolder === 'all'
@@ -3741,14 +3759,8 @@
             }
             // 更新 UI（按 selection key 高亮，避免状态筛选后 DOM 下标错位）
             document.querySelectorAll('.email-item').forEach((item) => {
-                const itemKey = String(item.dataset.emailSelectionKey || '');
-                const itemId = String(item.dataset.emailId || '');
-                item.classList.toggle(
-                    'active',
-                    itemKey === String(currentEmailId || '')
-                    || itemId === String(currentEmailId || '')
-                    || itemId === String(messageId || '')
-                );
+                const itemKey = item.dataset.emailSelectionKey;
+                item.classList.toggle('active', (itemKey || item.dataset.emailId) === currentEmailId);
             });
 
             // 这里不重置 currentEmailDetail，等到 fetch 成功后再设置
@@ -3767,10 +3779,7 @@
 
             const clickedRowUnread = Array.from(document.querySelectorAll('.email-item')).some(item => (
                 item.classList.contains('unread')
-                && (
-                    String(item.dataset.emailId || '') === String(messageId || '')
-                    || String(item.dataset.emailSelectionKey || '') === String(currentEmailId || '')
-                )
+                && (item.dataset.emailSelectionKey || item.dataset.emailId) === currentEmailId
             ));
             const markReadTarget = selectedEmail || {
                 id: messageId,
@@ -3778,7 +3787,7 @@
                 account_email: accountEmail
             };
             if (isEmailUnread(selectedEmail) || clickedRowUnread || !selectedEmail) {
-                void requestMarkEmailsAsRead([markReadTarget], { silent: true });
+                void requestMarkEmailsAsRead([markReadTarget], { silent: true, keepInUnreadList: true });
             }
 
             // 加载邮件详情
@@ -4567,7 +4576,11 @@
         }
 
         function setEmailKeyword(keyword, options = {}) {
+            const previousKeyword = getEmailSearchKeyword();
             currentEmailKeyword = String(keyword || '').trim();
+            if (getEmailSearchKeyword() !== previousKeyword) {
+                openedUnreadEmailKeys.clear();
+            }
             const input = document.getElementById('emailKeywordInput');
             if (input && input.value !== currentEmailKeyword) {
                 input.value = currentEmailKeyword;

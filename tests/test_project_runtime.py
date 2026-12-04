@@ -2336,7 +2336,7 @@ class FrontendEmailListSecurityTests(unittest.TestCase):
         self.assertIn('data-email-index="${sourceIndex}"', self.emails_js)
         self.assertIn('function handleEmailListClick(event)', self.emails_js)
         self.assertIn("container.addEventListener('click', handleEmailListClick);", self.emails_js)
-        self.assertIn('selectEmail(emailId, emailIndex);', self.emails_js)
+        self.assertIn('selectEmail(emailId, emailIndex, emailItem.dataset.emailSelectionKey);', self.emails_js)
 
         click_start = self.emails_js.index('function handleEmailListClick(event)')
         click_end = self.emails_js.index('function bindEmailListDelegatedEvents()', click_start)
@@ -2347,12 +2347,12 @@ class FrontendEmailListSecurityTests(unittest.TestCase):
         self.assertIn('行点击只打开详情', row_branch)
 
     def test_email_active_highlight_uses_selection_key(self):
-        select_start = self.emails_js.index('async function selectEmail(messageId, index)')
+        select_start = self.emails_js.index('async function selectEmail(messageId, index, clickedKey)')
         select_end = self.emails_js.index('// 加载邮件详情', select_start)
         select_source = self.emails_js[select_start:select_end]
         self.assertIn("item.dataset.emailSelectionKey", select_source)
         self.assertNotIn('i === index', select_source)
-        self.assertIn('findEmailForListAction(messageId, index)', select_source)
+        self.assertIn('findEmailForListAction(clickedKey || messageId, index)', select_source)
         self.assertIn('requestMarkEmailsAsRead([', select_source)
         self.assertIn('function findEmailForListAction(messageId, index)', self.emails_js)
         self.assertIn('applyToEmailList(statusFilterOverrideEmails)', self.emails_js)
@@ -2371,7 +2371,6 @@ class FrontendEmailListSecurityTests(unittest.TestCase):
         self.assertIn('function isEmailFlagged(email)', self.emails_js)
         self.assertIn('function coerceMailFlagState(value)', self.emails_js)
         self.assertIn('function hydrateEmailStatusFilterIfNeeded()', self.emails_js)
-        self.assertIn('list = list.filter(email => isEmailUnread(email));', self.emails_js)
         self.assertIn('list = list.filter(email => isEmailFlagged(email));', self.emails_js)
         self.assertIn('list = list.filter(email => emailMatchesKeyword(email, keyword));', self.emails_js)
         self.assertIn("query.set('status', statusName);", self.emails_js)
