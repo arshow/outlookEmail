@@ -2538,6 +2538,8 @@ def mark_retained_normal_mail_rows_read_requested(account: Dict[str, Any],
             )
         updated_count += max(0, cursor.rowcount or 0)
     database.commit()
+    if updated_count:
+        notify_account_unread_count_changed(account_id)
     return updated_count
 
 
@@ -2699,6 +2701,8 @@ def delete_retained_normal_mail_rows(account: Dict[str, Any], requested_ids: Lis
             )
         deleted_count += max(0, cursor.rowcount or 0)
     database.commit()
+    if deleted_count:
+        notify_account_unread_count_changed(account_id)
     return deleted_count
 
 
@@ -3078,6 +3082,8 @@ def clear_retained_rows_for_moved_emails(account: Dict[str, Any], items: List[Di
         ''', (account_id, item['folder'], item['id'], item.get('id_mode') or fallback_id_mode))
         deleted_count += max(0, cursor.rowcount or 0)
     database.commit()
+    if deleted_count:
+        notify_account_unread_count_changed(account_id)
     return deleted_count
 
 
@@ -3577,6 +3583,7 @@ def upsert_retained_normal_mail_list_items(account: Dict[str, Any], folder: str,
         rows
     )
     database.commit()
+    notify_account_unread_count_changed(account_id)
     return len(rows)
 
 
@@ -3817,6 +3824,7 @@ def upsert_retained_normal_mail_detail(account: Dict[str, Any], folder: str,
         row
     )
     database.commit()
+    notify_account_unread_count_changed(row['account_id'])
     return True
 
 

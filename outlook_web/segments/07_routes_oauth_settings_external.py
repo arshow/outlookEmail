@@ -481,6 +481,8 @@ def clear_retained_normal_mail_cache_rows() -> int:
         try:
             cursor = db.execute('DELETE FROM retained_normal_mail_messages')
             db.commit()
+            if cursor.rowcount:
+                notify_account_unread_count_changed()
             return int(cursor.rowcount if cursor.rowcount is not None else 0)
         except sqlite3.OperationalError as exc:
             db.rollback()

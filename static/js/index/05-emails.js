@@ -32,7 +32,7 @@
                 });
             }
 
-            if (typeof applyAccountUnreadCountsMap === 'function') {
+            if (typeof applyAccountUnreadCountsMap === 'function' && !inboxDiscoveryEventSource) {
                 applyAccountUnreadCountsMap(data.unread_by_account, {
                     aggregatedTotal: data.unread_total
                 });
@@ -930,6 +930,8 @@
                 }
                 if (payload.type === 'new_mail') {
                     handleInboxDiscoveryNewMailEvent(payload);
+                } else if (payload.type === 'unread_counts') {
+                    applyLiveAccountUnreadCounts(payload);
                 }
             };
             source.onerror = () => {
@@ -942,6 +944,7 @@
                 startInboxDiscoveryEventSource();
             } else {
                 stopInboxDiscoveryEventSource();
+                clearLiveAccountUnreadCounts();
             }
         }
 
@@ -2583,7 +2586,7 @@
                 if (!accountEmail || !accountsCache || typeof accountsCache !== 'object') {
                     return 0;
                 }
-                for (const list of Object.values(accountsCache)) {
+                for (const list of [currentAccountListSource, ...Object.values(accountsCache)]) {
                     if (!Array.isArray(list)) continue;
                     const matched = list.find(item => String(item?.email || '').toLowerCase() === accountEmail);
                     if (matched?.id != null) {

@@ -1,4 +1,5 @@
 import importlib
+import json
 import os
 import sys
 import tempfile
@@ -64,6 +65,34 @@ class InboxDiscoveryTests(unittest.TestCase):
                 (self.account['id'],)
             ).fetchone()
         self.assertEqual(int(row['inbox_poll_enabled']), 1)
+
+    def test_retained_mail_updates_notify_absolute_unread_counts_including_zero(self):
+        account_id = self.account['id']
+        subscriber_id, events = web_outlook_app.register_inbox_discovery_subscriber()
+        try:
+            with self.app.app_context():
+                initial = web_outlook_app.build_inbox_unread_counts_event()
+                self.assertTrue(initial['replace'])
+                self.assertEqual(initial['accounts'][0]['unread_count'], 0)
+
+                web_outlook_app.upsert_retained_normal_mail_list_items(self.account, 'junkemail', [{
+                    'id': 'unread-live', 'id_mode': 'graph', 'subject': 'New junk mail',
+                    'date': '2026-05-27T07:00:00Z', 'is_read': False,
+                }])
+                event = events.get_nowait()
+                self.assertEqual(event, {'type': 'unread_counts', 'account_id': account_id})
+                current = web_outlook_app.build_inbox_unread_counts_event(event['account_id'])
+                self.assertFalse(current['replace'])
+                self.assertEqual(current['accounts'][0]['unread_count'], 1)
+
+                web_outlook_app.mark_retained_normal_mail_rows_read_requested(self.account, [
+                    {'id': 'unread-live', 'id_mode': 'graph', 'folder': 'junkemail'},
+                ])
+                event = events.get_nowait()
+                current = web_outlook_app.build_inbox_unread_counts_event(event['account_id'])
+                self.assertEqual(current['accounts'][0]['unread_count'], 0)
+        finally:
+            web_outlook_app.unregister_inbox_discovery_subscriber(subscriber_id)
 
     def test_batch_update_inbox_poll_api(self):
         response = self.client.post('/api/accounts/batch-update-inbox-poll', json={
@@ -486,15 +515,17 @@ class InboxDiscoveryTests(unittest.TestCase):
             ) as response:
                 self.assertEqual(response.status_code, 200)
                 self.assertTrue(response.mimetype.startswith('text/event-stream'))
-                chunk = next(response.response)
-                text = chunk.decode('utf-8') if isinstance(chunk, (bytes, bytearray)) else str(chunk)
-                received.append(text)
+                for _ in range(2):
+                    chunk = next(response.response)
+                    text = chunk.decode('utf-8') if isinstance(chunk, (bytes, bytearray)) else str(chunk)
+                    received.append(json.loads(text.removeprefix('data: ').strip()))
 
         thread = threading.Thread(target=reader, daemon=True)
         thread.start()
         thread.join(timeout=3)
-        self.assertTrue(received)
-        self.assertIn('connected', received[0])
+        self.assertEqual([event['type'] for event in received], ['connected', 'unread_counts'])
+        self.assertTrue(received[1]['replace'])
+        self.assertEqual(received[1]['accounts'][0]['id'], self.account['id'])
 
     def test_frontend_contract_symbols(self):
         emails_js = Path(ROOT_DIR, 'static', 'js', 'index', '05-emails.js').read_text(encoding='utf-8')

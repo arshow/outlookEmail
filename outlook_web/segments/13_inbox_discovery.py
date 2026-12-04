@@ -22,6 +22,7 @@ INBOX_POLL_TOP_DEFAULT = 20
 INBOX_POLL_TOP_MAX = 50
 INBOX_DISCOVERY_FOLDERS = ('inbox', 'junkemail')
 INBOX_DISCOVERY_SSE_HEARTBEAT_SECONDS = 20
+INBOX_DISCOVERY_UNREAD_SNAPSHOT_SECONDS = 60
 INBOX_DISCOVERY_SSE_QUEUE_MAXSIZE = 64
 
 inbox_discovery_run_lock = threading.Lock()
@@ -185,6 +186,10 @@ def publish_inbox_discovery_event(event: Dict[str, Any]) -> int:
     payload = dict(event or {})
     if 'type' not in payload:
         payload['type'] = 'new_mail'
+    return queue_inbox_discovery_event(payload)
+
+
+def queue_inbox_discovery_event(payload: Dict[str, Any]) -> int:
     delivered = 0
     with _inbox_discovery_subscribers_lock:
         subscribers = list(_inbox_discovery_subscribers.items())
@@ -203,6 +208,25 @@ def publish_inbox_discovery_event(event: Dict[str, Any]) -> int:
             except queue.Full:
                 unregister_inbox_discovery_subscriber(subscriber_id)
     return delivered
+
+
+def notify_account_unread_count_changed(account_id: Optional[int] = None) -> None:
+    queue_inbox_discovery_event({'type': 'unread_counts', 'account_id': account_id})
+
+
+def build_inbox_unread_counts_event(account_id: Optional[int] = None) -> Dict[str, Any]:
+    # A streaming response can outlive the database connection used by its request.
+    with app.app_context():
+        db = get_db()
+        sql = 'SELECT id, group_id, status, aggregated_inbox_enabled FROM accounts'
+        rows = db.execute(sql if account_id is None else sql + ' WHERE id = ?',
+                          () if account_id is None else (account_id,)).fetchall()
+        counts = get_account_unread_counts_map([row['id'] for row in rows], db)
+    return {
+        'type': 'unread_counts',
+        'replace': account_id is None,
+        'accounts': [{**dict(row), 'unread_count': counts.get(row['id'], 0)} for row in rows],
+    }
 
 
 def get_inbox_poll_enabled_account_ids() -> List[int]:
@@ -549,12 +573,19 @@ def api_inbox_discovery_events():
     def event_stream():
         try:
             yield f"data: {json.dumps({'type': 'connected', 'subscriber_id': subscriber_id})}\n\n"
+            yield f"data: {json.dumps(build_inbox_unread_counts_event())}\n\n"
+            next_unread_snapshot = time.monotonic() + INBOX_DISCOVERY_UNREAD_SNAPSHOT_SECONDS
             while True:
                 try:
                     event = event_queue.get(timeout=INBOX_DISCOVERY_SSE_HEARTBEAT_SECONDS)
+                    if event['type'] == 'unread_counts':
+                        event = build_inbox_unread_counts_event(event.get('account_id'))
                     yield f"data: {json.dumps(event, ensure_ascii=False)}\n\n"
                 except queue.Empty:
                     yield f"data: {json.dumps({'type': 'heartbeat', 'ts': int(time.time())})}\n\n"
+                if time.monotonic() >= next_unread_snapshot:
+                    yield f"data: {json.dumps(build_inbox_unread_counts_event())}\n\n"
+                    next_unread_snapshot = time.monotonic() + INBOX_DISCOVERY_UNREAD_SNAPSHOT_SECONDS
         except GeneratorExit:
             pass
         finally:

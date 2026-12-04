@@ -1451,9 +1451,14 @@
             return `<span class="account-unread-badge" title="未读 ${count} 封" aria-label="未读 ${count} 封">${escapeHtml(label)}</span>`;
         }
 
+        let liveAccountUnreadCounts = null;
+
         function getAggregatedInboxUnreadTotal(accounts = []) {
-            return (Array.isArray(accounts) ? accounts : []).reduce((sum, account) => {
-                if (!account?.aggregated_inbox_enabled) {
+            const groupIds = new Set([Number(currentGroupId), ...getGroupDescendantIds(currentGroupId)]);
+            const members = liveAccountUnreadCounts ? [...liveAccountUnreadCounts.values()] : accounts;
+            return members.reduce((sum, account) => {
+                if (!account?.aggregated_inbox_enabled || String(account.status || '').trim().toLowerCase() === 'inactive'
+                    || (liveAccountUnreadCounts && !groupIds.has(Number(account.group_id)))) {
                     return sum;
                 }
                 return sum + Math.max(0, Number(account.unread_count) || 0);
@@ -1493,16 +1498,33 @@
                 updateAccountUnreadCountDisplay(accountId, count, { skipAggregatedBadge: true });
             });
 
-            if (options.aggregatedTotal != null) {
+            if (!liveAccountUnreadCounts && options.aggregatedTotal != null) {
                 updateAggregatedInboxUnreadBadge(options.aggregatedTotal);
                 return;
             }
+            updateAggregatedInboxUnreadBadge(getAggregatedInboxUnreadTotal(currentAccountListSource));
+        }
 
-            const groupKey = String(currentGroupId);
-            const list = accountsCache?.[groupKey];
-            if (Array.isArray(list)) {
-                updateAggregatedInboxUnreadBadge(getAggregatedInboxUnreadTotal(list));
+        function applyLiveAccountUnreadCounts(event) {
+            if (!Array.isArray(event.accounts)) {
+                return;
             }
+            if (event.replace || !liveAccountUnreadCounts) {
+                liveAccountUnreadCounts = new Map();
+            }
+            const counts = {};
+            for (const account of event.accounts) {
+                liveAccountUnreadCounts.set(Number(account.id), account);
+                counts[account.id] = account.unread_count;
+            }
+            applyAccountUnreadCountsMap(counts);
+        }
+
+        function clearLiveAccountUnreadCounts() {
+            if (!liveAccountUnreadCounts) return;
+            const counts = Object.fromEntries([...liveAccountUnreadCounts.keys()].map(id => [id, 0]));
+            liveAccountUnreadCounts = null;
+            applyAccountUnreadCountsMap(counts);
         }
 
         function updateAccountUnreadCountDisplay(accountId, nextCount, options = {}) {
@@ -1511,6 +1533,13 @@
                 return;
             }
             const count = Math.max(0, Number(nextCount) || 0);
+            const liveAccount = liveAccountUnreadCounts?.get(normalizedId);
+            if (liveAccount) {
+                liveAccount.unread_count = count;
+            }
+            for (const account of currentAccountListSource) {
+                if (Number(account.id) === normalizedId) account.unread_count = count;
+            }
 
             if (accountsCache && typeof accountsCache === 'object') {
                 Object.values(accountsCache).forEach(list => {
@@ -1544,11 +1573,7 @@
             }
 
             if (options.skipAggregatedBadge !== true) {
-                const groupKey = String(currentGroupId);
-                const list = accountsCache?.[groupKey];
-                if (Array.isArray(list)) {
-                    updateAggregatedInboxUnreadBadge(getAggregatedInboxUnreadTotal(list));
-                }
+                updateAggregatedInboxUnreadBadge(getAggregatedInboxUnreadTotal(currentAccountListSource));
             }
         }
 
@@ -1559,9 +1584,11 @@
                 return;
             }
 
-            let current = 0;
-            let found = false;
-            if (accountsCache && typeof accountsCache === 'object') {
+            const displayed = currentAccountListSource.find(item => Number(item.id) === normalizedId);
+            const known = liveAccountUnreadCounts?.get(normalizedId) || displayed;
+            let current = Math.max(0, Number(known?.unread_count) || 0);
+            let found = Boolean(known);
+            if (!found && accountsCache && typeof accountsCache === 'object') {
                 for (const list of Object.values(accountsCache)) {
                     if (!Array.isArray(list)) continue;
                     const matched = list.find(item => Number(item?.id) === normalizedId);
@@ -1629,6 +1656,14 @@
                 && normalizedGroupId > 0
                 && !isTempEmailGroup
                 && !(isSearchMode && getAccountSearchScope() === 'all');
+            if (liveAccountUnreadCounts) {
+                for (const account of accounts) {
+                    const id = Number(account.id);
+                    const liveAccount = liveAccountUnreadCounts.get(id);
+                    if (liveAccount) account.unread_count = liveAccount.unread_count;
+                    liveAccountUnreadCounts.set(id, account);
+                }
+            }
             const aggregatedUnreadTotal = getAggregatedInboxUnreadTotal(accounts);
             const aggregatedEntry = canShowAggregatedInbox ? `
                 <div class="account-item aggregated-inbox-account-item cloudflare-global-account-item ${isAggregatedInboxMode() && Number(aggregatedInboxGroupId) === normalizedGroupId ? 'active' : ''}"
