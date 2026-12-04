@@ -383,6 +383,55 @@
         return `/api/share/email/${encodeURIComponent(token)}/email/${encodeURIComponent(email.id)}?${params.toString()}`;
     }
 
+    function normalizeContentId(value) {
+        let normalized = String(value || '').trim();
+        try {
+            normalized = decodeURIComponent(normalized);
+        } catch (error) {
+            // Keep the original content ID.
+        }
+        return normalized.replace(/^<|>$/g, '').trim().toLowerCase();
+    }
+
+    function buildSharedInlineImagesByCid(email) {
+        const inlineImagesByCid = new Map();
+        const attachments = Array.isArray(email.attachments) ? email.attachments : [];
+        const params = new URLSearchParams({
+            method: email.id_mode === 'graph' ? 'graph' : (currentMethod || 'graph'),
+            folder: email.folder || currentFolder || 'inbox',
+            inline: '1'
+        });
+        if (email.id_mode) params.set('id_mode', email.id_mode);
+
+        if (!email.id) return inlineImagesByCid;
+        attachments.forEach((attachment) => {
+            const cid = normalizeContentId(attachment?.content_id || attachment?.contentId);
+            if (!cid || !attachment?.id || inlineImagesByCid.has(cid)) return;
+            const url = `/api/share/email/${encodeURIComponent(token)}/email/${encodeURIComponent(email.id)}/attachments/${encodeURIComponent(attachment.id)}?${params.toString()}`;
+            inlineImagesByCid.set(cid, url);
+        });
+        return inlineImagesByCid;
+    }
+
+    function renderSharedEmailBody(iframe, email) {
+        if (!iframe) return;
+        if (window.MailPrivacy && typeof window.MailPrivacy.mount === 'function') {
+            const options = {
+                inlineImagesByCid: buildSharedInlineImagesByCid(email),
+                style: 'body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;font-size:15px;line-height:1.6;color:#333;margin:0;padding:12px;background:#fff}img{max-width:100%;height:auto}a{color:#0078d4}'
+            };
+            if (window.DOMPurify && typeof window.DOMPurify.sanitize === 'function') {
+                options.sanitize = value => window.DOMPurify.sanitize(value, { FORCE_BODY: true });
+            }
+            window.MailPrivacy.mount(iframe, email.body || '', options);
+            return;
+        }
+        const fallback = document.createElement('pre');
+        fallback.className = 'plain-text-body';
+        fallback.textContent = String(email.body || '');
+        iframe.replaceWith(fallback);
+    }
+
     function renderAttachments(attachments) {
         if (!Array.isArray(attachments) || attachments.length === 0) {
             return '';
@@ -419,10 +468,9 @@
         const body = String(email.body || '');
         const bodyType = String(email.body_type || 'text').toLowerCase();
         if (bodyType === 'html') {
-            const safeHtml = window.DOMPurify ? window.DOMPurify.sanitize(body) : escapeHtml(body);
             return `
                 <div class="iframe-container">
-                    <iframe title="邮件正文" sandbox="allow-popups allow-popups-to-escape-sandbox" srcdoc="${escapeHtml(safeHtml)}"></iframe>
+                    <iframe title="邮件正文" sandbox="allow-popups allow-popups-to-escape-sandbox"></iframe>
                 </div>
             `;
         }
@@ -467,6 +515,9 @@
                     ${renderAttachments(email.attachments)}
                 </div>
             `;
+            if (String(email.body_type || 'text').toLowerCase() === 'html') {
+                renderSharedEmailBody(detailPanel.querySelector('.iframe-container iframe'), email);
+            }
             createLucideIcons();
         }
     }

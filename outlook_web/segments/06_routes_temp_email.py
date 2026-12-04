@@ -1,5 +1,8 @@
 from __future__ import annotations
 
+import base64
+import email
+import re
 import time
 import urllib.parse
 from datetime import datetime, timezone
@@ -811,6 +814,189 @@ def get_cloudflare_mail_recipient(item: Dict[str, Any], fallback_address: str = 
     return fallback_address
 
 
+TEMP_CID_IMAGE_MIME_SIGNATURES = {
+    'image/png': (b'\x89PNG\r\n\x1a\n',),
+    'image/jpeg': (b'\xff\xd8\xff',),
+    'image/gif': (b'GIF87a', b'GIF89a'),
+    'image/webp': (b'RIFF',),
+    'image/bmp': (b'BM',),
+}
+TEMP_CID_IMAGE_MAX_BYTES = 2 * 1024 * 1024
+TEMP_CID_IMAGE_MAX_TOTAL_BYTES = 6 * 1024 * 1024
+TEMP_CID_URL_PATTERN = re.compile(r'''(?is)^\s*cid:(?P<cid>[^\s"'<>),;]+)\s*$''')
+TEMP_CID_QUOTED_ATTRIBUTE_PATTERN = re.compile(
+    r'''(?is)(?P<prefix>\s+)(?P<name>src|srcset|background)(?P<equals>\s*=\s*)(?P<quote>["'])(?P<value>.*?)(?P=quote)'''
+)
+TEMP_CID_UNQUOTED_ATTRIBUTE_PATTERN = re.compile(
+    r'''(?is)(?P<prefix>\s+)(?P<name>src|srcset|background)(?P<equals>\s*=\s*)(?P<value>cid:[^\s"'<>]+)'''
+)
+TEMP_CID_CSS_URL_PATTERN = re.compile(
+    r'''(?is)(?P<prefix>url\(\s*)(?P<quote>["']?)(?P<leading>\s*)(?P<url>cid:[^"')\s]+)(?P=quote)(?P<suffix>\s*\))'''
+)
+
+
+def iter_temp_srcset_urls(value: str):
+    index = 0
+    while index < len(value):
+        while index < len(value) and (value[index].isspace() or value[index] == ','):
+            index += 1
+        if index >= len(value):
+            break
+
+        start = index
+        while index < len(value) and not value[index].isspace():
+            index += 1
+        raw_url = value[start:index]
+        trailing_commas = len(raw_url) - len(raw_url.rstrip(','))
+        end = index - trailing_commas
+        url = value[start:end]
+        if url:
+            yield start, end, url
+
+        if trailing_commas:
+            continue
+        while index < len(value) and value[index] != ',':
+            index += 1
+        if index < len(value):
+            index += 1
+
+
+def find_temp_cid_image_references(html_content: str) -> set[str]:
+    """Return complete CID URLs used in image-bearing attributes or CSS."""
+    if not html_content:
+        return set()
+
+    def complete_cid(value: str) -> str:
+        match = TEMP_CID_URL_PATTERN.fullmatch(value)
+        return normalize_email_content_id(match.group('cid')) if match else ''
+
+    references = set()
+    for match in TEMP_CID_QUOTED_ATTRIBUTE_PATTERN.finditer(html_content):
+        if match.group('name').lower() == 'srcset':
+            urls = (url for _, _, url in iter_temp_srcset_urls(match.group('value')))
+        else:
+            urls = (match.group('value'),)
+        for url in urls:
+            content_id = complete_cid(url)
+            if content_id:
+                references.add(content_id)
+    for match in TEMP_CID_UNQUOTED_ATTRIBUTE_PATTERN.finditer(html_content):
+        content_id = complete_cid(match.group('value'))
+        if content_id:
+            references.add(content_id)
+    for match in TEMP_CID_CSS_URL_PATTERN.finditer(html_content):
+        content_id = complete_cid(match.group('url'))
+        if content_id:
+            references.add(content_id)
+    return references
+
+
+def inline_temp_cid_images(parsed: Dict[str, Any], raw_email: str) -> Dict[str, Any]:
+    """Turn referenced raster CID images from temporary-mail raw MIME into data URIs."""
+    html_content = str((parsed or {}).get('html_content') or '')
+    cid_references = find_temp_cid_image_references(html_content)
+    if not cid_references:
+        return parsed
+
+    try:
+        mime_message = email.message_from_string(raw_email)
+        attachments = extract_message_attachments(mime_message, include_content=True)
+    except Exception:
+        return parsed
+
+    data_uris: Dict[str, str] = {}
+    total_bytes = 0
+    for attachment in attachments:
+        content_id = normalize_email_content_id(attachment.get('content_id'))
+        content_type = str(attachment.get('content_type') or '').lower()
+        content = attachment.get('content')
+        signatures = TEMP_CID_IMAGE_MIME_SIGNATURES.get(content_type)
+        if (
+            content_id not in cid_references
+            or not attachment.get('is_inline')
+            or content_id in data_uris
+            or not signatures
+            or not isinstance(content, bytes)
+            or not content
+            or len(content) > TEMP_CID_IMAGE_MAX_BYTES
+            or total_bytes + len(content) > TEMP_CID_IMAGE_MAX_TOTAL_BYTES
+            or not any(content.startswith(signature) for signature in signatures)
+        ):
+            continue
+        if content_type == 'image/webp' and content[8:12] != b'WEBP':
+            continue
+
+        data_uris[content_id] = f'data:{content_type};base64,{base64.b64encode(content).decode("ascii")}'
+        total_bytes += len(content)
+
+    if not data_uris:
+        return parsed
+
+    output_bytes = 0
+
+    def replace_complete_cid(value: str) -> str:
+        nonlocal output_bytes
+        match = TEMP_CID_URL_PATTERN.fullmatch(value)
+        if not match:
+            return value
+        content_id = normalize_email_content_id(match.group('cid'))
+        data_uri = data_uris.get(content_id)
+        if not data_uri:
+            return value
+        data_uri_size = len(data_uri)
+        if output_bytes + data_uri_size > TEMP_CID_IMAGE_MAX_TOTAL_BYTES:
+            return value
+        output_bytes += data_uri_size
+        leading = value[:len(value) - len(value.lstrip())]
+        trailing = value[len(value.rstrip()):]
+        return f'{leading}{data_uri}{trailing}'
+
+    def replace_srcset(value: str) -> str:
+        rewritten_parts = []
+        previous_end = 0
+        for start, end, url in iter_temp_srcset_urls(value):
+            rewritten_parts.append(value[previous_end:start])
+            rewritten_parts.append(replace_complete_cid(url))
+            previous_end = end
+        rewritten_parts.append(value[previous_end:])
+        return ''.join(rewritten_parts)
+
+    def replace_quoted_attribute(match):
+        value = match.group('value')
+        if match.group('name').lower() == 'srcset':
+            value = replace_srcset(value)
+        else:
+            value = replace_complete_cid(value)
+        return (
+            f'{match.group("prefix")}{match.group("name")}{match.group("equals")}'
+            f'{match.group("quote")}{value}{match.group("quote")}'
+        )
+
+    rewritten = TEMP_CID_QUOTED_ATTRIBUTE_PATTERN.sub(replace_quoted_attribute, html_content)
+
+    def replace_unquoted_attribute(match):
+        value = replace_complete_cid(match.group('value'))
+        return f'{match.group("prefix")}{match.group("name")}{match.group("equals")}{value}'
+
+    rewritten = TEMP_CID_UNQUOTED_ATTRIBUTE_PATTERN.sub(replace_unquoted_attribute, rewritten)
+
+    def replace_css_cid(match):
+        data_uri = replace_complete_cid(match.group('url'))
+        if data_uri == match.group('url'):
+            return match.group(0)
+        return (
+            f'{match.group("prefix")}{match.group("quote")}{match.group("leading")}'
+            f'{data_uri}{match.group("quote")}{match.group("suffix")}'
+        )
+
+    rewritten = TEMP_CID_CSS_URL_PATTERN.sub(replace_css_cid, rewritten)
+    if rewritten == html_content:
+        return parsed
+    result = dict(parsed)
+    result['html_content'] = rewritten
+    return result
+
+
 def normalize_cloudflare_admin_mail_item(item: Dict[str, Any], index: int,
                                          fallback_address: str = '') -> Optional[Dict[str, Any]]:
     raw_email = item.get('raw') or item.get('raw_content') or item.get('source_raw')
@@ -831,6 +1017,7 @@ def normalize_cloudflare_admin_mail_item(item: Dict[str, Any], index: int,
         fallback_id,
         parse_cloudflare_mail_timestamp(item)
     )
+    parsed = inline_temp_cid_images(parsed, raw_text)
     body = parsed.get('html_content') if parsed.get('has_html') else parsed.get('content', '')
     return {
         'id': parsed.get('id'),
@@ -876,14 +1063,13 @@ def parse_cloudflare_temp_messages(email_addr: str, messages: List[Dict[str, Any
             if upstream_id
             else f"{email_addr}-{index}-{hashlib.sha256(raw_text.encode('utf-8', 'replace')).hexdigest()}"
         )
-        unified_messages.append(
-            parse_raw_email_to_temp_message(
-                email_addr,
-                raw_text,
-                fallback_id,
-                parse_cloudflare_mail_timestamp(item),
-            )
+        parsed = parse_raw_email_to_temp_message(
+            email_addr,
+            raw_text,
+            fallback_id,
+            parse_cloudflare_mail_timestamp(item),
         )
+        unified_messages.append(inline_temp_cid_images(parsed, raw_text))
     return unified_messages
 
 
@@ -1019,6 +1205,54 @@ def duckmail_get_message_detail(token: str, message_id: str) -> Optional[Dict]:
     if result and result.get('id'):
         return result
     return None
+
+
+def duckmail_get_message_source(token: str, message_id: str) -> Optional[str]:
+    """从 DuckMail JSON source endpoint 读取 RFC822 文本，不访问 downloadUrl。"""
+    endpoint = f'/sources/{urllib.parse.quote(str(message_id), safe="")}'
+    result = duckmail_request('GET', endpoint, token=token)
+    if not isinstance(result, dict) or str(result.get('id') or '') != str(message_id):
+        return None
+    source = result.get('data')
+    return source if isinstance(source, str) and source else None
+
+
+def duckmail_token_matches_email(token: str, email_addr: str,
+                                 temp_email: Optional[Dict[str, Any]]) -> bool:
+    """确认 DuckMail token 对应当前本地登记的邮箱账号。"""
+    if not temp_email or temp_email.get('provider') != 'duckmail':
+        return False
+    account = duckmail_request('GET', '/me', token=token)
+    if not isinstance(account, dict):
+        return False
+    account_email = normalize_email_address(account.get('address', ''))
+    if not account_email or account_email != normalize_email_address(email_addr):
+        return False
+    expected_account_id = str(temp_email.get('duckmail_account_id') or '').strip()
+    account_id = str(account.get('id') or '').strip()
+    return bool(account_id and (not expected_account_id or account_id == expected_account_id))
+
+
+def hydrate_duckmail_cid_html(email_addr: str, temp_email: Dict[str, Any], token: str,
+                              message_id: str, html_content: str,
+                              timestamp: int = 0) -> Optional[str]:
+    """Resolve unresolved CID images from DuckMail RFC822 source for this mailbox only."""
+    if not find_temp_cid_image_references(html_content):
+        return None
+    if not duckmail_token_matches_email(token, email_addr, temp_email):
+        return None
+    raw_source = duckmail_get_message_source(token, message_id)
+    if not raw_source:
+        return None
+
+    parsed = parse_raw_email_to_temp_message(email_addr, raw_source, message_id, timestamp)
+    if not parsed.get('has_html') or not parsed.get('html_content'):
+        return None
+    prepared = inline_temp_cid_images(parsed, raw_source)
+    prepared_html = str(prepared.get('html_content') or '')
+    if prepared_html == parsed.get('html_content'):
+        return None
+    return prepared_html
 
 
 def duckmail_delete_message(token: str, message_id: str) -> bool:
@@ -1657,6 +1891,18 @@ def get_temp_email_message_by_id(message_id: str) -> Optional[Dict]:
     """根据 ID 获取临时邮件"""
     db = get_db()
     cursor = db.execute('SELECT * FROM temp_email_messages WHERE message_id = ?', (message_id,))
+    row = cursor.fetchone()
+    return dict(row) if row else None
+
+
+def get_temp_email_message_by_id_for_address(message_id: str, email_addr: str) -> Optional[Dict]:
+    """仅获取属于指定临时邮箱地址的邮件。"""
+    db = get_db()
+    cursor = db.execute(
+        '''SELECT * FROM temp_email_messages
+           WHERE message_id = ? AND LOWER(email_address) = LOWER(?)''',
+        (message_id, email_addr),
+    )
     row = cursor.fetchone()
     return dict(row) if row else None
 
@@ -2751,11 +2997,32 @@ def api_get_temp_email_message_detail(email_addr, message_id):
     provider = temp_email.get('provider', 'gptmail') if temp_email else 'gptmail'
 
     if provider == 'duckmail':
-        # 先检查本地缓存
-        msg = get_temp_email_message_by_id(message_id)
+        msg = get_temp_email_message_by_id_for_address(message_id, email_addr)
 
-        # 如果有 HTML 内容直接返回本地缓存
         if msg and msg.get('has_html') and msg.get('html_content'):
+            html_content = msg.get('html_content', '')
+            if find_temp_cid_image_references(html_content):
+                token = get_duckmail_token_for_email(email_addr)
+                if token:
+                    enriched_html = hydrate_duckmail_cid_html(
+                        email_addr,
+                        temp_email,
+                        token,
+                        message_id,
+                        html_content,
+                        msg.get('timestamp', 0),
+                    )
+                    if enriched_html:
+                        html_content = enriched_html
+                        save_temp_email_messages(email_addr, [{
+                            'id': msg.get('message_id'),
+                            'from_address': msg.get('from_address', ''),
+                            'subject': msg.get('subject', ''),
+                            'content': msg.get('content', ''),
+                            'html_content': html_content,
+                            'has_html': True,
+                            'timestamp': msg.get('timestamp', 0),
+                        }])
             return jsonify({
                 'success': True,
                 'email': {
@@ -2763,7 +3030,7 @@ def api_get_temp_email_message_detail(email_addr, message_id):
                     'from': msg.get('from_address', '未知'),
                     'to': email_addr,
                     'subject': msg.get('subject', '无主题'),
-                    'body': msg.get('html_content') if msg.get('has_html') else msg.get('content', ''),
+                    'body': html_content,
                     'body_type': 'html' if msg.get('has_html') else 'text',
                     'date': msg.get('created_at', ''),
                     'timestamp': msg.get('timestamp', 0)
@@ -2777,10 +3044,28 @@ def api_get_temp_email_message_detail(email_addr, message_id):
 
         detail = duckmail_get_message_detail(token, message_id)
         if detail:
+            if str(detail.get('id') or '') != str(message_id):
+                return jsonify({'success': False, 'error': '邮件不属于当前 DuckMail 邮箱'})
+            expected_account_id = str(temp_email.get('duckmail_account_id') or '').strip()
+            detail_account_id = str(detail.get('accountId') or '').strip()
+            if expected_account_id and detail_account_id and expected_account_id != detail_account_id:
+                return jsonify({'success': False, 'error': '邮件不属于当前 DuckMail 邮箱'})
             from_info = detail.get('from', {})
             from_addr = from_info.get('address', '') if isinstance(from_info, dict) else str(from_info)
             html_content = detail.get('html', [''])[0] if isinstance(detail.get('html'), list) else (detail.get('html', '') or '')
             text_content = detail.get('text', '')
+            timestamp = int(datetime.fromisoformat(detail['createdAt'].replace('Z', '+00:00')).timestamp()) if detail.get('createdAt') else 0
+            if html_content and find_temp_cid_image_references(html_content):
+                enriched_html = hydrate_duckmail_cid_html(
+                    email_addr,
+                    temp_email,
+                    token,
+                    message_id,
+                    html_content,
+                    timestamp,
+                )
+                if enriched_html:
+                    html_content = enriched_html
 
             # 更新本地缓存
             save_temp_email_messages(email_addr, [{
@@ -2790,7 +3075,7 @@ def api_get_temp_email_message_detail(email_addr, message_id):
                 'content': text_content,
                 'html_content': html_content,
                 'has_html': bool(html_content),
-                'timestamp': int(datetime.fromisoformat(detail['createdAt'].replace('Z', '+00:00')).timestamp()) if detail.get('createdAt') else 0
+                'timestamp': timestamp
             }])
 
             body = html_content if html_content else text_content
@@ -2806,7 +3091,7 @@ def api_get_temp_email_message_detail(email_addr, message_id):
                     'body': body,
                     'body_type': body_type,
                     'date': detail.get('createdAt', ''),
-                    'timestamp': int(datetime.fromisoformat(detail['createdAt'].replace('Z', '+00:00')).timestamp()) if detail.get('createdAt') else 0
+                    'timestamp': timestamp
                 }
             })
         else:

@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import secrets
+from urllib.parse import quote as url_quote
 
 from typing import TYPE_CHECKING, Any, Dict, List, Optional
 
@@ -672,7 +673,8 @@ def get_raw_email_graph(client_id: str, refresh_token: str, message_id: str, pro
 
 
 def get_email_detail_graph_result(client_id: str, refresh_token: str, message_id: str, proxy_url: str = None,
-                                  fallback_proxy_urls: Optional[List[str]] = None) -> Dict[str, Any]:
+                                  fallback_proxy_urls: Optional[List[str]] = None,
+                                  folder_scope: Optional[str] = None) -> Dict[str, Any]:
     """使用 Graph API 获取邮件详情（包含结构化错误）"""
     token_result = get_access_token_graph_result(client_id, refresh_token, proxy_url, fallback_proxy_urls)
     if not token_result.get('success'):
@@ -680,7 +682,26 @@ def get_email_detail_graph_result(client_id: str, refresh_token: str, message_id
 
     access_token = token_result.get('access_token')
     try:
-        url = f"https://graph.microsoft.com/v1.0/me/messages/{message_id}"
+        folder_name = str(folder_scope or '').strip().lower()
+        if folder_name:
+            if folder_name not in {'inbox', 'junkemail'}:
+                return {
+                    'success': False,
+                    'error': build_error_payload(
+                        'EMAIL_DETAIL_FETCH_FAILED',
+                        '分享链接仅支持访问收件箱或垃圾邮件',
+                        'ValidationError',
+                        400,
+                        '',
+                    ),
+                }
+            url = (
+                'https://graph.microsoft.com/v1.0/me/mailFolders/'
+                f"{url_quote(folder_name, safe='')}/messages/{url_quote(str(message_id), safe='')}"
+            )
+        else:
+            # Preserve the existing mailbox-wide path for non-share callers.
+            url = f"https://graph.microsoft.com/v1.0/me/messages/{message_id}"
         params = {
             "$select": "id,internetMessageId,subject,from,replyTo,toRecipients,ccRecipients,receivedDateTime,isRead,flag,hasAttachments,body,bodyPreview"
         }
@@ -1878,8 +1899,20 @@ def prepare_email_detail_inline_images(
         return {}
 
     prepared = dict(email_detail)
+    # 这个字段属于本次后端处理，不沿用缓存/邮件元数据里可能存在的同名值。
+    prepared.pop('inline_image_urls', None)
     body = str(prepared.get('body') or '')
-    attachments = prepared.get('attachments') if isinstance(prepared.get('attachments'), list) else []
+    source_attachments = prepared.get('attachments') if isinstance(prepared.get('attachments'), list) else []
+    attachments = []
+    for attachment in source_attachments:
+        if isinstance(attachment, dict):
+            attachment_copy = dict(attachment)
+            attachment_copy.pop('inline_image_url', None)
+            attachments.append(attachment_copy)
+        else:
+            attachments.append(attachment)
+    if isinstance(prepared.get('attachments'), list):
+        prepared['attachments'] = attachments
     body_type = str(prepared.get('body_type') or '').lower()
     if 'cid:' not in body.lower():
         return prepared
@@ -1889,9 +1922,10 @@ def prepare_email_detail_inline_images(
     message_id = str(prepared.get('id') or '')
     resolved_id_mode = str(id_mode or prepared.get('id_mode') or '').strip().lower()
     resolved_folder = str(folder or prepared.get('folder') or 'inbox')
+    inline_urls_by_attachment_id: Dict[str, str] = {}
 
     def url_for_attachment(attachment: Dict[str, Any]) -> str:
-        return build_email_attachment_access_url(
+        url = build_email_attachment_access_url(
             email_addr,
             message_id,
             attachment,
@@ -1900,8 +1934,29 @@ def prepare_email_detail_inline_images(
             id_mode=resolved_id_mode,
             inline=True,
         )
+        attachment_id = str(attachment.get('id') or '')
+        if attachment_id:
+            inline_urls_by_attachment_id.setdefault(attachment_id, url)
+        return url
+
+    # Attachments carry the authoritative Content-ID. Prepare their exact request-context
+    # URLs even when the CID appears in srcset/background/style rather than a simple img src.
+    for attachment in attachments:
+        if not isinstance(attachment, dict) or not attachment.get('id'):
+            continue
+        content_id = normalize_email_content_id(attachment.get('content_id') or attachment.get('contentId'))
+        content_type = str(attachment.get('content_type') or attachment.get('contentType') or '').lower()
+        if content_id or content_type.startswith('image/') or attachment.get('is_inline') or attachment.get('isInline'):
+            url_for_attachment(attachment)
 
     prepared['body'] = rewrite_html_cid_images(body, attachments, url_for_attachment)
+    if inline_urls_by_attachment_id:
+        for attachment in attachments:
+            if not isinstance(attachment, dict):
+                continue
+            url = inline_urls_by_attachment_id.get(str(attachment.get('id') or ''))
+            if url:
+                attachment['inline_image_url'] = url
     return prepared
 
 

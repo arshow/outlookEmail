@@ -1,4 +1,4 @@
-        /* global AGGREGATED_INBOX_ACCOUNT_KEY, EMAIL_DETAIL_REQUEST_TIMEOUT_MS, EMAIL_LIST_REQUEST_TIMEOUT_MS, accountsCache, adjustAccountUnreadCount, adjustIframeHeight, aggregatedInboxGroupId, applyAccountUnreadCountsMap, applyEmailListCache, closeMobilePanels, closeNavbarActionsMenu, copyCurrentEmail, currentAccount, currentEmailDetail, currentEmailId, currentEmails, currentFolder, currentGroupId, currentMethod, currentSkip, emailListCache, escapeHtml, fetchWithTimeout, formatDate, getAggregatedInboxCacheAccountKey, getCanonicalMailFolder, getEmailListCacheEntry, getFolderDisplayName, getNextEmailSkipFromCache, handleApiError, hasMoreEmails, hideModal, invalidateEmailListCache, isAggregatedInboxMode, isNormalMailLocalRetentionEnabled, isTempEmailGroup, isTimeoutAbortError, loadCloudflareGlobalMessages, mergeFolderSummaries, normalizeFolderSummaries, renderCloudflareGlobalFilterBar, renderColoredRemarkMarkup, renderEmptyStateMarkup, scheduleEmailListLoadCheck, shouldHydrateEmailListFromLocalRetention, showEmailFetchErrorModal, showMobileEmailDetail, showModal, showToast, statusFilterOverrideEmails, updateMobileContext, updateModalBodyState */
+        /* global AGGREGATED_INBOX_ACCOUNT_KEY, EMAIL_DETAIL_REQUEST_TIMEOUT_MS, EMAIL_LIST_REQUEST_TIMEOUT_MS, MailPrivacy, accountsCache, adjustAccountUnreadCount, adjustIframeHeight, aggregatedInboxGroupId, applyAccountUnreadCountsMap, applyEmailListCache, closeMobilePanels, closeNavbarActionsMenu, copyCurrentEmail, currentAccount, currentEmailDetail, currentEmailId, currentEmails, currentFolder, currentGroupId, currentMethod, currentSkip, emailListCache, escapeHtml, fetchWithTimeout, formatDate, getAggregatedInboxCacheAccountKey, getCanonicalMailFolder, getEmailListCacheEntry, getFolderDisplayName, getNextEmailSkipFromCache, handleApiError, hasMoreEmails, hideModal, invalidateEmailListCache, isAggregatedInboxMode, isNormalMailLocalRetentionEnabled, isTempEmailGroup, isTimeoutAbortError, loadCloudflareGlobalMessages, mergeFolderSummaries, normalizeFolderSummaries, renderCloudflareGlobalFilterBar, renderColoredRemarkMarkup, renderEmptyStateMarkup, scheduleEmailListLoadCheck, shouldHydrateEmailListFromLocalRetention, showEmailFetchErrorModal, showMobileEmailDetail, showModal, showToast, statusFilterOverrideEmails, updateMobileContext, updateModalBodyState */
 
         // ==================== 邮件相关 ====================
 
@@ -1711,6 +1711,75 @@
             return `${url}&inline=1`;
         }
 
+        function getTrustedEmailInlineImageUrls(email, inlineImagesByCid = new Map()) {
+            const accountEmail = getEmailAccountAddress(email)
+                || (!isAggregatedInboxMode() ? currentAccount : '');
+            const messageId = String(email?.id || '');
+            const attachments = Array.isArray(email?.attachments) ? email.attachments : [];
+            if (!accountEmail || !messageId) return [];
+
+            const trustedUrls = new Set();
+            attachments.forEach(attachment => {
+                if (!attachment?.id) return;
+                const contentType = String(attachment?.content_type || attachment?.contentType || '').toLowerCase();
+                const inline = [attachment?.is_inline, attachment?.isInline]
+                    .some(value => value === true || value === 1 || String(value).toLowerCase() === 'true');
+                const contentId = normalizeEmailContentId(attachment?.content_id || attachment?.contentId);
+                // 有些 IMAP/旧缓存不提供 MIME 或 is_inline，但 Content-ID 仍是附件元数据中的内嵌引用。
+                if (!contentType.startsWith('image/') && !inline && !contentId) return;
+
+                for (const candidate of [attachment.inline_image_url, buildAttachmentInlineUrl(email, attachment)]) {
+                    const trustedUrl = validateEmailInlineAttachmentUrl(candidate, email, accountEmail, messageId, attachment);
+                    if (!trustedUrl) continue;
+                    trustedUrls.add(trustedUrl);
+                    const cidKeys = [
+                        contentId,
+                        normalizeEmailContentId(attachment?.name),
+                        contentId.includes('@') ? normalizeEmailContentId(contentId.split('@', 1)[0]) : '',
+                    ].filter(Boolean);
+                    cidKeys.forEach(key => {
+                        if (!inlineImagesByCid.has(key)) inlineImagesByCid.set(key, trustedUrl);
+                    });
+                    break;
+                }
+            });
+            return [...trustedUrls];
+        }
+
+        function validateEmailInlineAttachmentUrl(value, email, accountEmail, messageId, attachment) {
+            if (!value || !String(accountEmail || '').trim() || !String(messageId || '').trim()
+                || !attachment?.id || !window.location?.origin) return '';
+            try {
+                const url = new URL(String(value), window.location.origin);
+                if (url.origin !== window.location.origin || !['http:', 'https:'].includes(url.protocol)
+                    || url.username || url.password || url.hash) return '';
+
+                const decodedPath = decodeURIComponent(url.pathname);
+                const expectedPath = `/api/email/${accountEmail}/${messageId}/attachments/${String(attachment.id)}`;
+                if (decodedPath !== expectedPath) return '';
+
+                const allowedQueryKeys = new Set(['method', 'folder', 'id_mode', 'inline']);
+                const queryValues = new Map();
+                for (const [key, queryValue] of url.searchParams.entries()) {
+                    if (!allowedQueryKeys.has(key) || queryValues.has(key)) return '';
+                    queryValues.set(key, queryValue);
+                }
+                const method = String(queryValues.get('method') || '').toLowerCase();
+                if (!['graph', 'imap'].includes(method)
+                    || !String(queryValues.get('folder') || '').trim()
+                    || queryValues.get('inline') !== '1') return '';
+                return url.href;
+            } catch (error) {
+                return '';
+            }
+        }
+
+        function getEmailPrivacyInlineImageOptions(email) {
+            const inlineImagesByCid = new Map();
+            const inlineImageUrls = getTrustedEmailInlineImageUrls(email, inlineImagesByCid);
+            return { inlineImageUrls, inlineImagesByCid };
+        }
+
         function normalizeEmailContentId(value) {
             let text = String(value || '').trim();
             if (!text) {
@@ -1773,10 +1842,11 @@
             return null;
         }
 
-        function rewriteEmailHtmlInlineImages(html, email) {
+        function rewriteEmailHtmlInlineImages(html, email, privacyOptions = null) {
             if (!html || !/cid:/i.test(html)) {
                 return html;
             }
+            const inlineOptions = privacyOptions || getEmailPrivacyInlineImageOptions(email);
 
             const replaceCidReference = (prefix, cidRaw, quote, isCssUrl) => {
                 let cid = String(cidRaw || '').trim();
@@ -1789,7 +1859,15 @@
                 if (!attachment?.id) {
                     return null;
                 }
-                const url = buildAttachmentInlineUrl(email, attachment);
+                const accountEmail = getEmailAccountAddress(email)
+                    || (!isAggregatedInboxMode() ? currentAccount : '');
+                const messageId = String(email?.id || '');
+                const verifiedAttachmentUrl = [attachment.inline_image_url, buildAttachmentInlineUrl(email, attachment)]
+                    .map(candidate => validateEmailInlineAttachmentUrl(candidate, email, accountEmail, messageId, attachment))
+                    .find(Boolean);
+                const url = inlineOptions.inlineImagesByCid?.get(normalizeEmailContentId(cid))
+                    || verifiedAttachmentUrl;
+                if (!url) return null;
                 if (isCssUrl) {
                     return `${prefix}${url}${quote || ''})`;
                 }
@@ -3869,7 +3947,7 @@
                 (email.body && (email.body.includes('<html') || email.body.includes('<div') || email.body.includes('<p>')));
 
             const bodyContent = isHtml
-                ? `<iframe id="emailBodyFrame" sandbox="allow-same-origin" onload="adjustIframeHeight(this)"></iframe>`
+                ? `<iframe id="emailBodyFrame" sandbox="allow-same-origin allow-popups allow-popups-to-escape-sandbox" onload="adjustIframeHeight(this)"></iframe>`
                 : `<div class="email-body-text">${escapeHtml(email.body)}</div>`;
 
             const detailMetaRows = `
@@ -3940,27 +4018,23 @@
             if (isHtml) {
                 const iframe = document.getElementById('emailBodyFrame');
                 if (iframe) {
-                    const bodyHtml = rewriteEmailHtmlInlineImages(email.body || '', email);
-                    let sanitizedBody;
-                    if (isTrustedMode) {
-                        sanitizedBody = bodyHtml; // 信任模式：不过滤
-                    } else {
-                        // 使用 DOMPurify 净化 HTML 内容，防止 XSS 攻击
-                        sanitizedBody = DOMPurify.sanitize(bodyHtml, {
-                            ALLOWED_TAGS: ['a', 'b', 'i', 'u', 'strong', 'em', 'p', 'br', 'div', 'span', 'img', 'table', 'tr', 'td', 'th', 'thead', 'tbody', 'ul', 'ol', 'li', 'h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'blockquote', 'pre', 'code'],
-                            ALLOWED_ATTR: ['href', 'src', 'alt', 'title', 'style', 'class', 'width', 'height', 'align', 'border', 'cellpadding', 'cellspacing'],
-                            ALLOW_DATA_ATTR: false,
-                            FORBID_TAGS: ['script', 'style', 'iframe', 'object', 'embed', 'form', 'input', 'button'],
-                            FORBID_ATTR: ['onerror', 'onload', 'onclick', 'onmouseover', 'onfocus', 'onblur']
-                        });
-                    }
+                    const inlineImageOptions = getEmailPrivacyInlineImageOptions(email);
+                    const bodyHtml = rewriteEmailHtmlInlineImages(email.body || '', email, inlineImageOptions);
+                    const sanitize = isTrustedMode || typeof DOMPurify === 'undefined' || !DOMPurify.sanitize
+                        ? undefined
+                        : html => DOMPurify.sanitize(html, {
+                        FORCE_BODY: true,
+                        ALLOWED_TAGS: ['a', 'b', 'i', 'u', 'strong', 'em', 'p', 'br', 'div', 'span', 'img', 'picture', 'source', 'style', 'table', 'tr', 'td', 'th', 'thead', 'tbody', 'ul', 'ol', 'li', 'h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'blockquote', 'pre', 'code'],
+                        ALLOWED_ATTR: ['href', 'src', 'srcset', 'sizes', 'media', 'type', 'background', 'alt', 'title', 'style', 'class', 'width', 'height', 'align', 'border', 'cellpadding', 'cellspacing'],
+                        ALLOW_DATA_ATTR: false,
+                        FORBID_TAGS: ['script', 'iframe', 'object', 'embed', 'form', 'input', 'button'],
+                        FORBID_ATTR: ['onerror', 'onload', 'onclick', 'onmouseover', 'onfocus', 'onblur']
+                    });
 
-                    const htmlContent = `
-                        <!DOCTYPE html>
-                        <html>
-                        <head>
-                            <meta charset="UTF-8">
-                            <style>
+                    MailPrivacy.mount(iframe, bodyHtml, {
+                        sanitize,
+                        ...inlineImageOptions,
+                        style: `
                                 body {
                                     font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
                                     font-size: 15px;
@@ -3977,12 +4051,8 @@
                                 a {
                                     color: #0078d4;
                                 }
-                            </style>
-                        </head>
-                        <body>${sanitizedBody}</body>
-                        </html>
-                    `;
-                    iframe.srcdoc = htmlContent;
+                        `
+                    });
                 }
             }
         }
@@ -4074,14 +4144,10 @@
                     newIframe.style.width = '100%';
                     newIframe.style.border = 'none';
                     newIframe.style.backgroundColor = '#ffffff';
-
-                    // 复制原 iframe 的内容
-                    if (iframe.contentDocument) {
-                        const htmlContent = iframe.contentDocument.documentElement.outerHTML;
-                        newIframe.srcdoc = htmlContent;
-                    }
+                    newIframe.setAttribute('sandbox', 'allow-same-origin allow-popups allow-popups-to-escape-sandbox');
 
                     content.appendChild(newIframe);
+                    MailPrivacy.cloneView(iframe, newIframe);
 
                     // 调整 iframe 高度
                     newIframe.onload = function () {
@@ -4212,6 +4278,9 @@
             const detailBody = document.querySelector('#emailDetail .email-detail-body');
             if (!detailBody) return;
             detailBody.querySelectorAll('#emailBodyFrame, .email-body-text').forEach((node) => {
+                node.style.display = visible ? '' : 'none';
+            });
+            detailBody.querySelectorAll('.mail-privacy-notice').forEach((node) => {
                 node.style.display = visible ? '' : 'none';
             });
         }

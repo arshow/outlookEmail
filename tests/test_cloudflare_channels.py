@@ -1,6 +1,7 @@
 import os
 import tempfile
 import unittest
+import base64
 from unittest.mock import patch
 
 
@@ -35,6 +36,38 @@ class CloudflareChannelTestCase(unittest.TestCase):
             db.execute("UPDATE settings SET value = '' WHERE key IN ('cloudflare_worker_domain', 'cloudflare_email_domains', 'cloudflare_admin_password')")
             db.execute("UPDATE settings SET value = '' WHERE key LIKE 'cloudflare_ai_username_%'")
             db.commit()
+
+    def raw_email_with_inline_png(self, body='<img src="cid:logo@example.test">', image_type='image/png', image=None, disposition='inline'):
+        png = image or base64.b64decode(
+            'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/WtcAAAAASUVORK5CYII='
+        )
+        lines = [
+            'From: sender@example.test',
+            'To: reader@example.test',
+            'Subject: Inline image',
+            'Date: Fri, 04 Dec 2026 08:00:00 +0000',
+            'MIME-Version: 1.0',
+            'Content-Type: multipart/related; boundary="inline-boundary"',
+            '',
+            '--inline-boundary',
+            'Content-Type: text/html; charset="utf-8"',
+            'Content-Transfer-Encoding: 7bit',
+            '',
+            body,
+            '--inline-boundary',
+            f'Content-Type: {image_type}; name="inline-image"',
+            'Content-Transfer-Encoding: base64',
+            'Content-ID: <logo@example.test>',
+        ]
+        if disposition:
+            lines.append(f'Content-Disposition: {disposition}; filename="inline-image"')
+        lines.extend([
+            '',
+            base64.b64encode(png).decode('ascii'),
+            '--inline-boundary--',
+            '',
+        ])
+        return '\r\n'.join(lines)
 
     def create_channel(self, name='cfmail-us', enabled=True, is_default=False):
         with self.app.app_context():
@@ -161,6 +194,124 @@ class CloudflareChannelMigrationTests(CloudflareChannelTestCase):
 
 
 class CloudflareChannelApiTests(CloudflareChannelTestCase):
+    def test_cloudflare_temp_email_detail_returns_referenced_cid_image_as_data_uri(self):
+        channel_id = self.create_channel()
+        email_addr = 'reader@cfmail-us.example.com'
+        raw_email = self.raw_email_with_inline_png()
+        with self.app.app_context():
+            self.assertTrue(web_outlook_app.add_temp_email(
+                email_addr,
+                provider='cloudflare',
+                cloudflare_channel_id=channel_id,
+            ))
+            messages = web_outlook_app.parse_cloudflare_temp_messages(email_addr, [{
+                'id': 'inline-temp-message',
+                'raw': raw_email,
+            }])
+            self.assertEqual(web_outlook_app.save_temp_email_messages(email_addr, messages), 1)
+
+        response = self.client.get(
+            f'/api/temp-emails/{email_addr}/messages/inline-temp-message'
+        )
+        self.assertEqual(response.status_code, 200)
+        email_payload = response.get_json()['email']
+        self.assertEqual(email_payload['body_type'], 'html')
+        self.assertIn('src="data:image/png;base64,', email_payload['body'])
+        self.assertNotIn('cid:', email_payload['body'])
+
+    def test_cloudflare_cid_without_disposition_rewrites_unquoted_src_srcset_and_background(self):
+        channel_id = self.create_channel()
+        email_addr = 'reader@cfmail-us.example.com'
+        data_uri_prefix = 'data:image/png;base64,'
+        raw_email = self.raw_email_with_inline_png(
+            body=(
+                '<body background=cid:logo@example.test>'
+                '<img src=cid:logo@example.test '
+                'srcset="cid:logo@example.test 1x, cid:logo@example.test 2x" '
+                'style="background-image:url(\'cid:logo@example.test\')">'
+                '</body>'
+            ),
+            disposition=None,
+        )
+        with self.app.app_context():
+            self.assertTrue(web_outlook_app.add_temp_email(
+                email_addr,
+                provider='cloudflare',
+                cloudflare_channel_id=channel_id,
+            ))
+            messages = web_outlook_app.parse_cloudflare_temp_messages(email_addr, [{
+                'id': 'cid-no-disposition',
+                'raw': raw_email,
+            }])
+            self.assertEqual(web_outlook_app.save_temp_email_messages(email_addr, messages), 1)
+
+        response = self.client.get(f'/api/temp-emails/{email_addr}/messages/cid-no-disposition')
+        self.assertEqual(response.status_code, 200)
+        body = response.get_json()['email']['body']
+        self.assertEqual(body.count(data_uri_prefix), 5)
+        self.assertIn(f'background={data_uri_prefix}', body)
+        self.assertIn(f'src={data_uri_prefix}', body)
+        self.assertIn(f'srcset="{data_uri_prefix}', body)
+        self.assertNotIn('cid:', body)
+
+    def test_cloudflare_admin_mail_list_returns_referenced_cid_image_as_data_uri(self):
+        channel_id = self.create_channel(is_default=True)
+        raw_email = self.raw_email_with_inline_png()
+        with patch.object(web_outlook_app, 'cloudflare_get_admin_messages', return_value={
+            'success': True,
+            'messages': [{'id': 'inline-admin-message', 'raw': raw_email}],
+            'count': 1,
+        }):
+            response = self.client.get(f'/api/cloudflare/messages?channel_id={channel_id}')
+
+        self.assertEqual(response.status_code, 200)
+        message = response.get_json()['emails'][0]
+        self.assertIn('src="data:image/png;base64,', message['body'])
+        self.assertNotIn('cid:', message['body'])
+
+    def test_cloudflare_cid_image_inliner_leaves_untrusted_or_unmatched_parts_unchanged(self):
+        raw_email = self.raw_email_with_inline_png(
+            body='<img src="cid:logo@example.test"><img src="cid:missing@example.test">',
+            image_type='image/svg+xml',
+            image=b'<svg xmlns="http://www.w3.org/2000/svg"></svg>',
+        )
+        parsed = web_outlook_app.parse_raw_email_to_temp_message(
+            'reader@example.test', raw_email, 'inline-unsafe-message'
+        )
+        prepared = web_outlook_app.inline_temp_cid_images(parsed, raw_email)
+        self.assertIn('src="cid:logo@example.test"', prepared['html_content'])
+        self.assertIn('src="cid:missing@example.test"', prepared['html_content'])
+        self.assertNotIn('data:image/', prepared['html_content'])
+
+    def test_cloudflare_cid_inside_external_image_query_is_unchanged(self):
+        body = '<img src="https://tracker.example/pixel?next=cid:logo@example.test">'
+        raw_email = self.raw_email_with_inline_png(body=body)
+        parsed = web_outlook_app.parse_raw_email_to_temp_message(
+            'reader@example.test', raw_email, 'inline-external-url'
+        )
+
+        prepared = web_outlook_app.inline_temp_cid_images(parsed, raw_email)
+
+        self.assertEqual(prepared['html_content'], body)
+        self.assertNotIn('data:image/', prepared['html_content'])
+
+    def test_cloudflare_repeated_cid_references_respect_output_budget(self):
+        body = '<img src="cid:logo@example.test"><img src="cid:logo@example.test">'
+        image = base64.b64decode(
+            'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/WtcAAAAASUVORK5CYII='
+        )
+        data_uri = f'data:image/png;base64,{base64.b64encode(image).decode("ascii")}'
+        raw_email = self.raw_email_with_inline_png(body=body, image=image)
+        parsed = web_outlook_app.parse_raw_email_to_temp_message(
+            'reader@example.test', raw_email, 'inline-budget-message'
+        )
+
+        with patch.object(web_outlook_app, 'TEMP_CID_IMAGE_MAX_TOTAL_BYTES', len(data_uri) + 1):
+            prepared = web_outlook_app.inline_temp_cid_images(parsed, raw_email)
+
+        self.assertEqual(prepared['html_content'].count(data_uri), 1)
+        self.assertEqual(prepared['html_content'].count('cid:logo@example.test'), 1)
+
     def test_channel_email_domains_are_optional(self):
         with self.app.app_context():
             db = web_outlook_app.get_db()

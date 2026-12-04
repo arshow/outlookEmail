@@ -4,6 +4,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="referrer" content="no-referrer">
     <title>Outlook 共享邮箱</title>
     <link rel="icon" href="{{ url_for('favicon') }}" type="image/svg+xml">
     <!-- Fonts -->
@@ -15,6 +16,7 @@
     <!-- Lucide Icons -->
     <script src="https://cdn.jsdelivr.net/npm/lucide/dist/umd/lucide.min.js"></script>
     <link rel="stylesheet" href="{{ url_for('static', filename='css/email-share.css') }}">
+    <script src="{{ url_for('static', filename='js/mail-privacy.js', v=frontend_asset_hash) }}"></script>
 </head>
 
 <body data-share-token="{{ share_token }}" data-share-status="{{ share_status }}">
@@ -143,7 +145,7 @@
         </div>
     </div>
 
-    <script src="{{ url_for('static', filename='js/email-share.js') }}"></script>
+    <script src="{{ url_for('static', filename='js/email-share.js', v=frontend_asset_hash) }}"></script>
 </body>
 
 </html>

@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import re
+from html.parser import HTMLParser
 from typing import TYPE_CHECKING, Any, Dict, Optional
 
 if TYPE_CHECKING:
@@ -18,6 +20,104 @@ EMAIL_SHARE_STATUS_REVOKED = 'revoked'
 EMAIL_SHARE_STATUS_INVALID = 'invalid'
 EMAIL_SHARE_ALLOWED_FOLDERS = {'inbox', 'junkemail'}
 EMAIL_SHARE_ACCESS_TOUCH_MIN_SECONDS = 300
+
+
+_SHARE_CSS_CID_URL_RE = re.compile(
+    r'''(?is)\burl\(\s*(?P<quote>["']?)\s*cid:(?P<cid>[^"')\s]+)\s*(?P=quote)\s*\)'''
+)
+_SHARE_READER_TAGS = frozenset((
+    'a abbr address article aside b bdi bdo big blockquote br caption center cite code col colgroup '
+    'dd del details div dl dt em figcaption figure font footer h1 h2 h3 h4 h5 h6 header hr i img ins '
+    'kbd label li main mark ol p picture pre q s samp section small source span strike strong sub '
+    'summary sup table tbody td th thead tfoot tr tt u ul wbr style body'
+).split())
+_SHARE_DISCARDED_TAGS = frozenset((
+    'audio embed frame iframe link meta noembed noframes noscript object plaintext script select '
+    'template textarea title video xmp'
+).split())
+_SHARE_VOID_TAGS = frozenset((
+    'area base br col embed frame hr img input link meta param source track wbr'
+).split())
+
+
+class _EmailShareCidReferenceParser(HTMLParser):
+    """Extract CID image references from HTML attributes and inline CSS."""
+
+    def __init__(self):
+        super().__init__(convert_charrefs=True)
+        self.references = set()
+        self._style_depth = 0
+        self._discard_stack = []
+
+    def _add_uri(self, value: Any) -> None:
+        match = re.match(r'(?is)^\s*cid:\s*(?P<cid>[^\s"\']+?)\s*$', str(value or ''))
+        if not match:
+            return
+        cid = normalize_email_content_id(match.group('cid'))
+        if cid:
+            self.references.add(cid)
+
+    def _add_srcset(self, value: Any) -> None:
+        for candidate in str(value or '').split(','):
+            url = candidate.strip().split(None, 1)[0] if candidate.strip() else ''
+            self._add_uri(url)
+
+    def _add_css(self, value: Any) -> None:
+        for match in _SHARE_CSS_CID_URL_RE.finditer(str(value or '')):
+            self._add_uri(f"cid:{match.group('cid')}")
+
+    def handle_starttag(self, tag, attrs):
+        tag = tag.lower()
+        if self._discard_stack:
+            if tag not in _SHARE_VOID_TAGS:
+                self._discard_stack.append(tag)
+            return
+        if tag in _SHARE_DISCARDED_TAGS:
+            if tag not in _SHARE_VOID_TAGS:
+                self._discard_stack.append(tag)
+            return
+        if tag not in _SHARE_READER_TAGS:
+            return
+        if tag == 'style':
+            self._style_depth += 1
+        for name, value in attrs:
+            if value is None:
+                continue
+            name = name.lower()
+            if name == 'src' and tag == 'img':
+                self._add_uri(value)
+            elif name == 'background' and tag in {'body', 'table', 'td', 'th', 'tr'}:
+                self._add_uri(value)
+            elif name == 'srcset' and tag in {'img', 'source'}:
+                self._add_srcset(value)
+            elif name == 'style' and tag not in {'source', 'style'}:
+                self._add_css(value)
+
+    def handle_endtag(self, tag):
+        tag = tag.lower()
+        if self._discard_stack:
+            for index in range(len(self._discard_stack) - 1, -1, -1):
+                if self._discard_stack[index] == tag:
+                    del self._discard_stack[index:]
+                    break
+            return
+        if tag == 'style' and self._style_depth:
+            self._style_depth -= 1
+
+    def handle_data(self, data):
+        if self._style_depth and not self._discard_stack:
+            self._add_css(data)
+
+
+def extract_email_share_body_cids(body: Any) -> set[str]:
+    parser = _EmailShareCidReferenceParser()
+    try:
+        parser.feed(str(body or ''))
+        parser.close()
+    except Exception:
+        # A malformed body must not widen attachment access.
+        return set()
+    return parser.references
 
 
 def generate_email_share_token() -> str:
@@ -445,6 +545,10 @@ def view_email_share(token):
         share_token=token,
         share_status=status,
         account_email=account_email,
+        frontend_asset_hash=compute_static_assets_hash((
+            'js/mail-privacy.js',
+            'js/email-share.js',
+        )),
     )
 
 
@@ -497,4 +601,99 @@ def api_email_share_get_email_detail(token, message_id):
 
     method = request.args.get('method', 'graph')
     id_mode = str(request.args.get('id_mode') or '').strip().lower()
-    return jsonify(fetch_email_detail_for_account(account, message_id, method, folder, id_mode))
+    detail = fetch_email_detail_for_account(
+        account, message_id, method, folder, id_mode, share_folder_scope=True
+    )
+    if not isinstance(detail, dict) or not detail.get('success'):
+        return jsonify(detail if isinstance(detail, dict) else {
+            'success': False,
+            'error': '无法在分享范围内获取此邮件',
+        }), 404
+    return jsonify(detail)
+
+
+@app.route('/api/share/email/<token>/email/<path:message_id>/attachments/<path:attachment_id>', methods=['GET'])
+def api_email_share_download_inline_attachment(token, message_id, attachment_id):
+    """Serve a raster inline attachment through the same expiring share token."""
+    if str(request.args.get('inline') or '').strip().lower() not in {'1', 'true', 'yes'}:
+        return jsonify({'success': False, 'error': '仅允许以内嵌图片方式访问'}), 400
+
+    folder, folder_error = normalize_email_share_folder_response(request.args.get('folder', 'inbox'))
+    if folder_error:
+        return folder_error
+
+    share, account, status = resolve_active_email_share(token)
+    if status != EMAIL_SHARE_STATUS_ACTIVE:
+        return jsonify(email_share_error_payload(status)), 404
+
+    mismatch_response = reject_share_if_account_mismatch(account)
+    if mismatch_response:
+        return mismatch_response
+
+    method = str(request.args.get('method') or 'graph').strip().lower()
+    id_mode = str(request.args.get('id_mode') or '').strip().lower()
+    detail = fetch_email_detail_for_account(
+        account, message_id, method, folder, id_mode, share_folder_scope=True
+    )
+    email = detail.get('email') if detail.get('success') else None
+    if not isinstance(email, dict):
+        return jsonify({'success': False, 'error': '无法验证邮件内嵌图片'}), 404
+
+    body = str(email.get('body') or '')
+    attachments = email.get('attachments') if isinstance(email.get('attachments'), list) else []
+    referenced_cids = extract_email_share_body_cids(body)
+    attachments_by_cid = {}
+    ambiguous_cids = set()
+    for attachment in attachments:
+        if not isinstance(attachment, dict) or attachment.get('id') is None:
+            continue
+        cid = normalize_email_content_id(
+            attachment.get('content_id') or attachment.get('contentId') or ''
+        )
+        if not cid:
+            continue
+        if cid in attachments_by_cid:
+            ambiguous_cids.add(cid)
+        else:
+            attachments_by_cid[cid] = attachment
+
+    referenced_attachment_ids = set()
+    for cid in referenced_cids - ambiguous_cids:
+        attachment = attachments_by_cid.get(cid)
+        if not attachment:
+            continue
+        metadata_content_type = str(
+            attachment.get('content_type') or attachment.get('contentType') or ''
+        ).split(';', 1)[0].strip().lower()
+        if metadata_content_type and not metadata_content_type.startswith('image/'):
+            continue
+        referenced_attachment_ids.add(str(attachment['id']))
+    if str(attachment_id) not in referenced_attachment_ids:
+        return jsonify({'success': False, 'error': '附件并非此邮件正文引用的内嵌图片'}), 404
+
+    result = download_email_attachment_for_account(
+        account,
+        method,
+        message_id,
+        attachment_id,
+        folder,
+        get_account_proxy_url(account),
+        get_account_proxy_failover_urls(account),
+        id_mode,
+    )
+    if not result.get('success'):
+        return jsonify({'success': False, 'error': result.get('error', '获取内嵌图片失败')}), 404
+
+    content_type = str(result.get('content_type') or '').split(';', 1)[0].strip().lower()
+    if content_type not in {
+        'image/avif', 'image/bmp', 'image/gif', 'image/jpeg', 'image/png', 'image/webp'
+    }:
+        return jsonify({'success': False, 'error': '内嵌附件不是受支持的图片格式'}), 415
+
+    filename = sanitize_attachment_filename(result.get('filename', ''), 'inline-image')
+    response = Response(result.get('content', b''), mimetype=content_type)
+    response.headers['Content-Disposition'] = f"inline; filename*=UTF-8''{quote(filename)}"
+    response.headers['Cache-Control'] = 'private, no-store'
+    response.headers['X-Content-Type-Options'] = 'nosniff'
+    response.headers['Referrer-Policy'] = 'no-referrer'
+    return response

@@ -371,6 +371,30 @@
     });
   }
 
+  async function apiBlobRequest(config, path, options = {}) {
+    const serverUrl = trimUrl(config.serverUrl);
+    await ensureSession(config);
+    const normalizedPath = String(path || '').startsWith('/') ? path : `/${path}`;
+    const response = await fetchRaw(`${serverUrl}${normalizedPath}`, {
+      method: options.method || 'GET',
+      headers: options.headers || {},
+      timeoutMs: options.timeoutMs,
+    });
+    if (!response.ok) {
+      let message = `HTTP ${response.status}`;
+      try {
+        const payload = await response.clone().json();
+        message = payload.error || payload.message || message;
+      } catch {
+        // Keep the HTTP status when the response is not JSON.
+      }
+      const error = new Error(message);
+      error.status = response.status;
+      throw error;
+    }
+    return response.blob();
+  }
+
   async function apiStreamRequest(config, path, onEvent, options = {}) {
     const serverUrl = trimUrl(config.serverUrl);
     const method = String(options.method || 'GET').toUpperCase();
@@ -465,6 +489,7 @@
     ensureSession,
     apiRequest,
     apiTextRequest,
+    apiBlobRequest,
     apiStreamRequest,
     friendlyError,
     isMissingExtensionLogin,

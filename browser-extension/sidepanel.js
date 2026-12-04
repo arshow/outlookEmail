@@ -24,6 +24,11 @@
     oauthPreview: null,
   };
 
+  let inlineImageRenderSequence = 0;
+  const inlineImageMimeTypes = new Set([
+    'image/avif', 'image/bmp', 'image/gif', 'image/jpeg', 'image/png', 'image/webp',
+  ]);
+
   const viewTitles = {
     mail: '邮箱',
     import: '导入',
@@ -1023,6 +1028,7 @@
         const payload = await Api.apiRequest(config, pathWithQuery(`/api/email/${encodePath(email)}/${encodePath(item.id)}`, {
           folder,
           method: getMailItemMethod(item),
+          id_mode: item.id_mode || '',
         }), { timeoutMs: 70000 });
         renderEmailDetail(config, 'mailDetail', {
           type: 'normal',
@@ -1245,7 +1251,7 @@
         <div id="${targetId}Body" class="mail-body"></div>
       </div>
     `;
-    renderBodyContent(`${targetId}Body`, email.body || '', email.body_type || (email.has_html ? 'html' : 'text'));
+    void renderBodyContent(config, `${targetId}Body`, email, context);
     if (context.type === 'normal') {
       getEl(`${targetId}MarkRead`).addEventListener('click', () => markNormalMailRead(config, context.email, context.item, context.folder || 'inbox'));
       getEl(`${targetId}Delete`).addEventListener('click', () => deleteNormalMail(config, context.email, context.item));
@@ -1253,22 +1259,211 @@
     }
   }
 
-  function renderBodyContent(targetId, body, bodyType) {
-    const target = getEl(targetId);
-    if (!target) return;
-    target.textContent = '';
-    if (String(bodyType || '').toLowerCase() === 'html') {
-      const iframe = document.createElement('iframe');
-      iframe.className = 'mail-frame';
-      iframe.setAttribute('sandbox', 'allow-popups allow-popups-to-escape-sandbox');
-      iframe.srcdoc = `<!doctype html><meta charset="utf-8"><base target="_blank"><style>body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;font-size:14px;line-height:1.5;color:#172033;margin:12px;overflow-wrap:anywhere}img{max-width:100%;height:auto}</style>${body || ''}`;
-      target.appendChild(iframe);
-      return;
+  function normalizeMailContentId(value) {
+    let normalized = String(value || '').trim();
+    try {
+      normalized = decodeURIComponent(normalized);
+    } catch {
+      // Keep the original content ID if it contains malformed escapes.
     }
+    return normalized.replace(/^<|>$/g, '').trim().toLowerCase();
+  }
+
+  function validateInlineAttachmentUrl(config, email, context, attachment, rawUrl) {
+    const accountEmail = String(context.email || '');
+    const messageId = String(email.id || context.item?.id || '');
+    if (!accountEmail || !messageId || !attachment?.id || !rawUrl) return null;
+    try {
+      const server = new URL(Api.trimUrl(config.serverUrl));
+      const url = new URL(String(rawUrl), server.origin);
+      if (url.origin !== server.origin || !['http:', 'https:'].includes(url.protocol) || url.username || url.password || url.hash) {
+        return null;
+      }
+
+      const segments = url.pathname.split('/').map((segment) => {
+        try { return decodeURIComponent(segment); } catch { return ''; }
+      });
+      const expectedSegments = [
+        '', 'api', 'email', accountEmail, messageId, 'attachments', String(attachment.id),
+      ];
+      if (segments.length !== expectedSegments.length || segments.some((segment, index) => segment !== expectedSegments[index])) {
+        return null;
+      }
+
+      const allowedKeys = new Set(['method', 'folder', 'id_mode', 'inline']);
+      const queryCounts = new Map();
+      for (const key of url.searchParams.keys()) {
+        queryCounts.set(key, (queryCounts.get(key) || 0) + 1);
+        if (!allowedKeys.has(key)) return null;
+      }
+      if ([...queryCounts.values()].some(count => count !== 1)) return null;
+
+      const expectedMethod = String(context.method || 'graph').toLowerCase();
+      const expectedFolder = String(context.folder || context.item?.folder || 'inbox').toLowerCase();
+      const expectedIdMode = String(email.id_mode || context.item?.id_mode || '').toLowerCase();
+      if (url.searchParams.get('inline') !== '1'
+        || url.searchParams.get('method') !== expectedMethod
+        || url.searchParams.get('folder') !== expectedFolder
+        || (url.searchParams.get('id_mode') || '') !== expectedIdMode) {
+        return null;
+      }
+      return url.href;
+    } catch {
+      return null;
+    }
+  }
+
+  function buildTrustedInlineImageSources(config, email, context) {
+    const sources = {
+      inlineImageUrls: new Set(),
+      inlineImagesByCid: new Map(),
+      inlineImageAliases: new Map(),
+      attachmentsByUrl: new Map(),
+    };
+    if (context.type !== 'normal') return sources;
+
+    const attachments = Array.isArray(email.attachments) ? email.attachments : [];
+    const method = String(context.method || 'graph');
+    const folder = String(context.folder || context.item?.folder || 'inbox');
+    const idMode = String(email.id_mode || context.item?.id_mode || '');
+    let server;
+    try {
+      server = new URL(Api.trimUrl(config.serverUrl));
+    } catch {
+      return sources;
+    }
+
+    attachments.forEach((attachment) => {
+      if (!attachment?.id) return;
+      const cid = normalizeMailContentId(attachment.content_id || attachment.contentId);
+      const candidates = [];
+      if (attachment.inline_image_url) candidates.push(String(attachment.inline_image_url));
+      if (cid) {
+        const fallback = new URL(
+          `/api/email/${encodePath(context.email)}/${encodePath(email.id || context.item?.id)}/attachments/${encodePath(attachment.id)}`,
+          server.origin
+        );
+        fallback.search = queryString({ method, folder, id_mode: idMode, inline: '1' });
+        candidates.push(fallback.href);
+      }
+
+      for (const candidate of candidates) {
+        const trustedUrl = validateInlineAttachmentUrl(config, email, context, attachment, candidate);
+        if (!trustedUrl) continue;
+        sources.inlineImageUrls.add(trustedUrl);
+        sources.attachmentsByUrl.set(trustedUrl, attachment);
+        sources.inlineImageAliases.set(candidate, trustedUrl);
+        sources.inlineImageAliases.set(trustedUrl, trustedUrl);
+        if (cid && !sources.inlineImagesByCid.has(cid)) {
+          sources.inlineImagesByCid.set(cid, trustedUrl);
+        }
+        break;
+      }
+    });
+    return sources;
+  }
+
+  async function readInlineImageAsDataUrl(config, trustedUrl) {
+    const server = new URL(Api.trimUrl(config.serverUrl));
+    const url = new URL(trustedUrl);
+    if (url.origin !== server.origin) return null;
+    const blob = await Api.apiBlobRequest(config, `${url.pathname}${url.search}`, { timeoutMs: 8000 });
+    const contentType = String(blob.type || '').split(';', 1)[0].trim().toLowerCase();
+    if (!inlineImageMimeTypes.has(contentType) || blob.size > 10 * 1024 * 1024) {
+      return null;
+    }
+    return new Promise((resolve) => {
+      const reader = new FileReader();
+      reader.onload = () => resolve(typeof reader.result === 'string' ? reader.result : null);
+      reader.onerror = () => resolve(null);
+      reader.readAsDataURL(blob);
+    });
+  }
+
+  async function loadReferencedInlineImageOptions(config, email, context, html) {
+    const sources = buildTrustedInlineImageSources(config, email, context);
+    if (!sources.inlineImageUrls.size || typeof window.MailPrivacy?.referencedInlineImages !== 'function') {
+      return { inlineImagesByCid: new Map(), inlineImageAliases: new Map() };
+    }
+
+    let referenced = new Set();
+    try {
+      referenced = window.MailPrivacy.referencedInlineImages(html, {
+        inlineImageUrls: [...sources.inlineImageUrls],
+        inlineImagesByCid: sources.inlineImagesByCid,
+        inlineImageAliases: sources.inlineImageAliases,
+      });
+    } catch {
+      return { inlineImagesByCid: new Map(), inlineImageAliases: new Map() };
+    }
+
+    const dataUrlsBySource = new Map();
+    await Promise.all([...referenced].map(async (trustedUrl) => {
+      const attachment = sources.attachmentsByUrl.get(trustedUrl);
+      if (!attachment) return;
+      try {
+        const dataUrl = await readInlineImageAsDataUrl(config, trustedUrl);
+        if (dataUrl) dataUrlsBySource.set(trustedUrl, dataUrl);
+      } catch {
+        // An unavailable CID image should not prevent the protected message body from rendering.
+      }
+    }));
+
+    const inlineImagesByCid = new Map();
+    for (const [cid, trustedUrl] of sources.inlineImagesByCid) {
+      const dataUrl = dataUrlsBySource.get(trustedUrl);
+      if (dataUrl && referenced.has(trustedUrl)) inlineImagesByCid.set(cid, dataUrl);
+    }
+    const inlineImageAliases = new Map();
+    for (const [sourceUrl, trustedUrl] of sources.inlineImageAliases) {
+      const dataUrl = dataUrlsBySource.get(trustedUrl);
+      if (dataUrl && referenced.has(trustedUrl)) inlineImageAliases.set(sourceUrl, dataUrl);
+    }
+    return { inlineImagesByCid, inlineImageAliases };
+  }
+
+  function renderPlainBody(target, body) {
+    inlineImageRenderSequence += 1;
+    target.textContent = '';
     const pre = document.createElement('pre');
     pre.className = 'text-mail-body';
     pre.textContent = body || '';
     target.appendChild(pre);
+  }
+
+  async function renderBodyContent(config, targetId, email, context) {
+    const target = getEl(targetId);
+    if (!target) return;
+    const renderSequence = ++inlineImageRenderSequence;
+    const body = String(email.body || '');
+    const bodyType = String(email.body_type || (email.has_html ? 'html' : 'text')).toLowerCase();
+    if (bodyType === 'html') {
+      target.textContent = '正在准备邮件正文…';
+      const inlineImageOptions = await loadReferencedInlineImageOptions(config, email, context, body);
+      if (renderSequence !== inlineImageRenderSequence || !target.isConnected) return;
+      if (!window.MailPrivacy || typeof window.MailPrivacy.mount !== 'function') {
+        renderPlainBody(target, body);
+        return;
+      }
+      target.textContent = '';
+      const iframe = document.createElement('iframe');
+      iframe.className = 'mail-frame';
+      iframe.setAttribute('sandbox', 'allow-popups allow-popups-to-escape-sandbox');
+      iframe.referrerPolicy = 'no-referrer';
+      target.appendChild(iframe);
+      try {
+        window.MailPrivacy.mount(iframe, body, {
+          inlineImagesByCid: inlineImageOptions.inlineImagesByCid,
+          inlineImageAliases: inlineImageOptions.inlineImageAliases,
+          style: 'body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;font-size:14px;line-height:1.5;color:#172033;margin:12px;overflow-wrap:anywhere}img{max-width:100%;height:auto}'
+        });
+      } catch {
+        iframe.remove();
+        renderPlainBody(target, body);
+      }
+      return;
+    }
+    renderPlainBody(target, body);
   }
 
   async function loadRawEmail(config, targetId, context) {
@@ -1277,7 +1472,8 @@
         folder: context.folder || 'inbox',
         method: context.method || 'graph',
       }), { timeoutMs: 70000 });
-      renderBodyContent(`${targetId}Body`, text, 'text');
+      const target = getEl(`${targetId}Body`);
+      if (target) renderPlainBody(target, text);
     }, '正在加载源码...');
   }
 

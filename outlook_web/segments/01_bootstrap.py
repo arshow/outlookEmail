@@ -773,6 +773,7 @@ INDEX_CSS_FILES = (
     'css/index/10-forwarding.css',
 )
 INDEX_JS_FILES = (
+    'js/mail-privacy.js',
     'js/index/01-core.js',
     'js/index/02-groups.js',
     'js/index/03-temp-emails.js',

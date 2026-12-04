@@ -3888,10 +3888,17 @@ def fetch_imap_account_detail_response(account: Dict[str, Any], folder: str,
 
 def fetch_graph_detail_response(account: Dict[str, Any], folder: str,
                                 message_id: str, method: str, id_mode: str,
-                                proxy_url: str, fallback_proxy_urls: List[str]) -> Dict[str, Any]:
-    detail_result = get_email_detail_graph_result(
-        account['client_id'], account['refresh_token'], message_id, proxy_url, fallback_proxy_urls
-    )
+                                proxy_url: str, fallback_proxy_urls: List[str],
+                                folder_scope: Optional[str] = None) -> Dict[str, Any]:
+    if folder_scope:
+        detail_result = get_email_detail_graph_result(
+            account['client_id'], account['refresh_token'], message_id,
+            proxy_url, fallback_proxy_urls, folder_scope=folder_scope,
+        )
+    else:
+        detail_result = get_email_detail_graph_result(
+            account['client_id'], account['refresh_token'], message_id, proxy_url, fallback_proxy_urls
+        )
     if not detail_result.get('success'):
         return {
             'success': False,
@@ -6005,7 +6012,7 @@ def should_try_oauth_imap_detail(folder: str, id_mode: str) -> bool:
     return str(id_mode or '').strip().lower() != 'graph'
 
 
-def fetch_local_retained_email_detail(account, folder, message_id, id_mode=''):
+def fetch_local_retained_email_detail(account, folder, message_id, id_mode='', restrict_to_folder=False):
     if not is_normal_mail_local_retention_enabled():
         return None
 
@@ -6013,7 +6020,8 @@ def fetch_local_retained_email_detail(account, folder, message_id, id_mode=''):
     folder_candidates = []
     if folder_name and folder_name != 'all':
         folder_candidates.append(folder_name)
-    folder_candidates.append('all')
+    if not restrict_to_folder:
+        folder_candidates.append('all')
 
     id_mode_candidates = []
     requested_id_mode = str(id_mode or '').strip().lower()
@@ -6037,12 +6045,14 @@ def fetch_local_retained_email_detail(account, folder, message_id, id_mode=''):
 
 
 def fetch_email_detail_for_account(account, message_id, method='graph', folder='inbox',
-                                   id_mode='', prefer_local=False):
+                                   id_mode='', prefer_local=False, share_folder_scope=False):
     proxy_url = get_account_proxy_url(account)
     fallback_proxy_urls = get_account_proxy_failover_urls(account)
 
     if prefer_local:
-        retained_detail = fetch_local_retained_email_detail(account, folder, message_id, id_mode)
+        retained_detail = fetch_local_retained_email_detail(
+            account, folder, message_id, id_mode, restrict_to_folder=share_folder_scope
+        )
         if retained_detail:
             return retained_detail
 
@@ -6052,7 +6062,9 @@ def fetch_email_detail_for_account(account, message_id, method='graph', folder='
         )
         if result.get('success'):
             return result
-        retained_detail = fetch_local_retained_email_detail(account, folder, message_id, id_mode)
+        retained_detail = fetch_local_retained_email_detail(
+            account, folder, message_id, id_mode, restrict_to_folder=share_folder_scope
+        )
         if retained_detail:
             return retained_detail
         return {
@@ -6078,9 +6090,15 @@ def fetch_email_detail_for_account(account, message_id, method='graph', folder='
 
     for channel in channel_order:
         if channel == 'graph':
-            graph_result = fetch_graph_detail_response(
-                account, folder, message_id, 'graph', id_mode, proxy_url, fallback_proxy_urls
-            )
+            if share_folder_scope:
+                graph_result = fetch_graph_detail_response(
+                    account, folder, message_id, 'graph', id_mode, proxy_url,
+                    fallback_proxy_urls, folder_scope=folder,
+                )
+            else:
+                graph_result = fetch_graph_detail_response(
+                    account, folder, message_id, 'graph', id_mode, proxy_url, fallback_proxy_urls
+                )
             if graph_result.get('success'):
                 record_outlook_mail_channel(account, 'graph')
                 return graph_result
@@ -6102,7 +6120,9 @@ def fetch_email_detail_for_account(account, message_id, method='graph', folder='
             attempts['imap_new'] = imap_result.get('error')
             last_method_label = imap_result.get('method') or 'IMAP (New)'
 
-    retained_detail = fetch_local_retained_email_detail(account, folder, message_id, id_mode)
+    retained_detail = fetch_local_retained_email_detail(
+        account, folder, message_id, id_mode, restrict_to_folder=share_folder_scope
+    )
     if retained_detail:
         return retained_detail
 

@@ -3884,13 +3884,18 @@ class MultiChannelForwardingTests(unittest.TestCase):
         detail = {
             'id': 'msg-1',
             'body_type': 'html',
-            'body': '<div><img src="cid:abc123" alt="photo.png"></div>',
+            'body': (
+                '<div><img src="cid:abc123" alt="photo.png">'
+                '<picture><source srcset="cid:abc123 1x"></picture>'
+                '<table><tbody><tr><td background="cid:abc123"></td></tr></tbody></table></div>'
+            ),
             'attachments': [{
                 'id': 'att-9',
                 'name': 'photo.png',
                 'content_type': 'image/png',
                 'is_inline': True,
                 'content_id': 'abc123',
+                'inline_image_url': 'https://tracker.example/attachment',
             }],
             'folder': 'inbox',
             'id_mode': 'uid',
@@ -3904,9 +3909,16 @@ class MultiChannelForwardingTests(unittest.TestCase):
         )
         self.assertIn('inline=1', prepared['body'])
         self.assertIn('/attachments/att-9?', prepared['body'])
-        self.assertNotIn('cid:', prepared['body'])
+        self.assertIn('srcset="cid:abc123 1x"', prepared['body'])
+        self.assertIn('background="cid:abc123"', prepared['body'])
+        expected_inline_url = (
+            '/api/email/reader%40example.com/msg-1/attachments/att-9'
+            '?method=imap&folder=inbox&id_mode=uid&inline=1'
+        )
+        self.assertEqual(prepared['attachments'][0]['inline_image_url'], expected_inline_url)
         # 不修改入参
         self.assertIn('cid:', detail['body'])
+        self.assertEqual(detail['attachments'][0]['inline_image_url'], 'https://tracker.example/attachment')
 
 class MailFetchErrorPayloadTests(unittest.TestCase):
     def test_proxy_failure_is_classified_with_actionable_reason(self):

@@ -223,6 +223,7 @@ class EmailShareLinkTests(unittest.TestCase):
         self.assertEqual(detail_response.status_code, 200)
         self.assertEqual(detail_response.get_json()['email']['subject'], 'Detail')
         self.assertEqual(detail_mock.call_args.args[0]['email'], 'shared@example.com')
+        self.assertTrue(detail_mock.call_args.kwargs['share_folder_scope'])
 
     def test_anonymous_share_rejects_unlisted_folders(self):
         account_id = self._insert_account()
@@ -242,6 +243,381 @@ class EmailShareLinkTests(unittest.TestCase):
             )
         self.assertEqual(detail_response.status_code, 400)
         detail_mock.assert_not_called()
+
+    def test_shared_inline_attachment_must_be_referenced_by_message_cid(self):
+        account_id = self._insert_account()
+        share = self._create_share(account_id)
+        token = self._token_from_share_url(share['share_url'])
+        detail_result = {
+            'success': True,
+            'email': {
+                'id': 'msg-1',
+                'body': '''<html><body>
+                    <img src=cid:LOGO%40EXAMPLE.COM>
+                    <img srcset="cid:srcset-one@example.com 1x, cid:srcset-two%40example.com 2x">
+                    <table background=cid:table-bg@example.com></table>
+                    <div style="background-image: url(cid:style-attr@example.com)"></div>
+                    <style>.hero { background-image: url('cid:style-block@example.com') }</style>
+                </body></html>''',
+                'attachments': [
+                    {
+                        'id': 'att-inline',
+                        'content_id': '<logo@example.com>',
+                        'content_type': 'image/png',
+                        'is_inline': True,
+                    },
+                    {
+                        'id': 'att-srcset-one',
+                        'content_id': 'srcset-one@example.com',
+                        'content_type': 'image/png',
+                    },
+                    {
+                        'id': 'att-srcset-two',
+                        'contentId': 'srcset-two@example.com',
+                        'contentType': 'image/png',
+                    },
+                    {
+                        'id': 'att-table-bg',
+                        'content_id': 'table-bg@example.com',
+                        'content_type': 'image/png',
+                    },
+                    {
+                        'id': 'att-style-attr',
+                        'content_id': 'style-attr@example.com',
+                        'content_type': 'image/png',
+                    },
+                    {
+                        'id': 'att-style-block',
+                        'content_id': 'style-block@example.com',
+                        'content_type': 'image/png',
+                    },
+                    {
+                        'id': 'att-unrelated',
+                        'content_id': 'other@example.com',
+                        'content_type': 'image/png',
+                    },
+                ],
+            },
+        }
+        download_result = {
+            'success': True,
+            'filename': 'logo.png',
+            'content_type': 'image/png',
+            'content': b'png-data',
+        }
+        allowed_attachment_ids = [
+            'att-inline',
+            'att-srcset-one',
+            'att-srcset-two',
+            'att-table-bg',
+            'att-style-attr',
+            'att-style-block',
+        ]
+
+        with patch.object(
+            web_outlook_app, 'fetch_email_detail_for_account', return_value=detail_result
+        ) as detail_mock, patch.object(
+            web_outlook_app, 'download_email_attachment_for_account', return_value=download_result
+        ) as download_mock:
+            allowed_responses = [
+                self.client.get(
+                    f'/api/share/email/{token}/email/msg-1/attachments/{attachment_id}'
+                    '?folder=inbox&method=graph&inline=1'
+                )
+                for attachment_id in allowed_attachment_ids
+            ]
+            denied = self.client.get(
+                f'/api/share/email/{token}/email/msg-1/attachments/att-unrelated'
+                '?folder=inbox&method=graph&inline=1'
+            )
+
+        for allowed in allowed_responses:
+            self.assertEqual(allowed.status_code, 200)
+            self.assertEqual(allowed.mimetype, 'image/png')
+            self.assertEqual(allowed.data, b'png-data')
+            self.assertEqual(allowed.headers.get('Cache-Control'), 'private, no-store')
+            self.assertEqual(allowed.headers.get('X-Content-Type-Options'), 'nosniff')
+            self.assertEqual(allowed.headers.get('Referrer-Policy'), 'no-referrer')
+        self.assertEqual(denied.status_code, 404)
+        self.assertEqual(detail_mock.call_count, len(allowed_attachment_ids) + 1)
+        self.assertEqual(download_mock.call_count, len(allowed_attachment_ids))
+        self.assertEqual(
+            [call.args[3] for call in download_mock.call_args_list],
+            allowed_attachment_ids,
+        )
+        self.assertTrue(all(call.args[2] == 'msg-1' for call in download_mock.call_args_list))
+        self.assertTrue(all(call.args[4] == 'inbox' for call in download_mock.call_args_list))
+        self.assertTrue(all(call.kwargs['share_folder_scope'] for call in detail_mock.call_args_list))
+
+    def test_share_cid_detection_matches_reader_visible_sources_only(self):
+        body = '''<html><body background=cid:body-bg@example.com>
+            <img src=cid:img-src@example.com srcset="cid:img-srcset@example.com 1x">
+            <picture><source srcset="cid:source-srcset@example.com 2x"></picture>
+            <source src=cid:source-src@example.com>
+            <table background=cid:table-bg@example.com src=cid:table-src@example.com
+                   srcset=cid:table-srcset@example.com>
+                <tr background=cid:tr-bg@example.com>
+                    <td background=cid:td-bg@example.com></td>
+                    <th background=cid:th-bg@example.com></th>
+                </tr>
+            </table>
+            <div style="background-image:url(cid:visible-css@example.com)"></div>
+            <style>.hero { background-image:url('cid:visible-style@example.com') }</style>
+            <div src=cid:div-src@example.com srcset=cid:div-srcset@example.com
+                 background=cid:div-background@example.com poster=cid:div-poster@example.com></div>
+            <span background=cid:span-background@example.com></span>
+            <img poster=cid:img-poster@example.com>
+            <video poster=cid:video-poster@example.com><img src=cid:video-child@example.com></video>
+            <script><img src=cid:script-child@example.com></script>
+            <object style="background:url(cid:object-style@example.com)">
+                <img src=cid:object-child@example.com>
+                <style>.x { background:url(cid:object-style-block@example.com) }</style>
+            </object>
+            <template><img src=cid:template-child@example.com>
+                <style>.x { background:url(cid:template-style@example.com) }</style>
+            </template>
+        </body></html>'''
+
+        self.assertEqual(
+            web_outlook_app.extract_email_share_body_cids(body),
+            {
+                'body-bg@example.com',
+                'img-src@example.com',
+                'img-srcset@example.com',
+                'source-srcset@example.com',
+                'table-bg@example.com',
+                'tr-bg@example.com',
+                'td-bg@example.com',
+                'th-bg@example.com',
+                'visible-css@example.com',
+                'visible-style@example.com',
+            },
+        )
+
+    def test_share_detail_and_inline_image_reject_out_of_folder_graph_message(self):
+        account_id = self._insert_account()
+        share = self._create_share(account_id)
+        token = self._token_from_share_url(share['share_url'])
+        graph_not_found = {
+            'success': False,
+            'error': {'message': 'Graph returned 404 for the selected folder'},
+        }
+
+        with patch.object(
+            web_outlook_app, 'fetch_email_detail_for_account', return_value=graph_not_found
+        ) as detail_mock, patch.object(
+            web_outlook_app, 'download_email_attachment_for_account'
+        ) as download_mock:
+            detail = self.client.get(
+                f'/api/share/email/{token}/email/outside-folder-id?folder=inbox&method=graph'
+            )
+            image = self.client.get(
+                f'/api/share/email/{token}/email/outside-folder-id/attachments/att-inline'
+                '?folder=inbox&method=graph&inline=1'
+            )
+
+        self.assertEqual(detail.status_code, 404)
+        self.assertEqual(image.status_code, 404)
+        self.assertEqual(detail.get_json()['success'], False)
+        self.assertEqual(image.get_json()['success'], False)
+        self.assertEqual(detail_mock.call_count, 2)
+        self.assertTrue(all(call.kwargs['share_folder_scope'] for call in detail_mock.call_args_list))
+        download_mock.assert_not_called()
+
+    def test_graph_detail_folder_scope_is_encoded_and_default_path_is_unchanged(self):
+        class GraphResponse:
+            status_code = 200
+
+            @staticmethod
+            def json():
+                return {'id': 'message-id', 'body': {'contentType': 'html', 'content': '<p>OK</p>'}}
+
+        access_token = {'success': True, 'access_token': 'test-access-token'}
+        calls = [
+            ('junkemail', 'https://graph.microsoft.com/v1.0/me/mailFolders/junkemail/messages/id%2Fpart%20%2B%20tail'),
+            (None, 'https://graph.microsoft.com/v1.0/me/messages/message-id'),
+        ]
+        for folder_scope, expected_url in calls:
+            with patch.object(
+                web_outlook_app, 'get_access_token_graph_result', return_value=access_token
+            ), patch.object(
+                web_outlook_app, 'get_with_proxy_fallback', return_value=GraphResponse()
+            ) as http_mock:
+                message_id = 'id/part + tail' if folder_scope else 'message-id'
+                result = web_outlook_app.get_email_detail_graph_result(
+                    'client-id', 'refresh-token', message_id,
+                    folder_scope=folder_scope,
+                )
+
+            self.assertTrue(result['success'])
+            self.assertEqual(http_mock.call_args.args[0], expected_url)
+
+        with patch.object(
+            web_outlook_app, 'get_access_token_graph_result', return_value=access_token
+        ), patch.object(web_outlook_app, 'get_with_proxy_fallback') as http_mock:
+            rejected_scope = web_outlook_app.get_email_detail_graph_result(
+                'client-id', 'refresh-token', 'message-id', folder_scope='deleteditems'
+            )
+
+        self.assertFalse(rejected_scope['success'])
+        http_mock.assert_not_called()
+
+    def test_share_detail_fetch_passes_folder_scope_to_graph_helper(self):
+        account = {'id': 1, 'account_type': 'outlook'}
+        graph_result = {'success': True, 'email': {'id': 'message-id'}}
+
+        with patch.object(web_outlook_app, 'get_account_proxy_url', return_value=''), patch.object(
+            web_outlook_app, 'get_account_proxy_failover_urls', return_value=[]
+        ), patch.object(web_outlook_app, 'get_account_authorization_type', return_value=''), patch.object(
+            web_outlook_app, 'get_outlook_mail_channel_order', return_value=('graph',)
+        ), patch.object(
+            web_outlook_app, 'fetch_graph_detail_response', return_value=graph_result
+        ) as graph_mock, patch.object(
+            web_outlook_app, 'record_outlook_mail_channel'
+        ):
+            result = web_outlook_app.fetch_email_detail_for_account(
+                account, 'message-id', 'graph', 'junkemail', 'graph', share_folder_scope=True
+            )
+
+        self.assertEqual(result, graph_result)
+        self.assertEqual(graph_mock.call_args.args[:3], (account, 'junkemail', 'message-id'))
+        self.assertEqual(graph_mock.call_args.kwargs['folder_scope'], 'junkemail')
+
+    def test_share_retained_detail_fallback_does_not_search_all_folders(self):
+        retained_from_all = {
+            'success': True,
+            'email': {'body': '<p>other folder</p>', 'attachments': []},
+        }
+
+        def retained_result(account, folder, message_id, id_mode=''):
+            return retained_from_all if folder == 'all' else None
+
+        with patch.object(
+            web_outlook_app, 'is_normal_mail_local_retention_enabled', return_value=True
+        ), patch.object(
+            web_outlook_app, 'fetch_retained_normal_mail_detail', side_effect=retained_result
+        ) as retained_mock:
+            shared_result = web_outlook_app.fetch_local_retained_email_detail(
+                {'id': 1}, 'inbox', 'same-id', restrict_to_folder=True
+            )
+            self.assertIsNone(shared_result)
+            self.assertEqual([call.args[1] for call in retained_mock.call_args_list], ['inbox'])
+
+            retained_mock.reset_mock()
+            regular_result = web_outlook_app.fetch_local_retained_email_detail(
+                {'id': 1}, 'inbox', 'same-id'
+            )
+
+        self.assertEqual(regular_result, retained_from_all)
+        self.assertEqual([call.args[1] for call in retained_mock.call_args_list], ['inbox', 'all'])
+
+    def test_shared_inline_attachment_does_not_guess_unmatched_image_metadata(self):
+        account_id = self._insert_account()
+        share = self._create_share(account_id)
+        token = self._token_from_share_url(share['share_url'])
+        detail_result = {
+            'success': True,
+            'email': {
+                'id': 'msg-1',
+                'body': '<img src=cid:missing-content-id@example.com>',
+                'attachments': [{
+                    'id': 'ordinary-image',
+                    'name': 'photo.png',
+                    'content_type': 'image/png',
+                }],
+            },
+        }
+
+        with patch.object(
+            web_outlook_app, 'fetch_email_detail_for_account', return_value=detail_result
+        ) as detail_mock, patch.object(
+            web_outlook_app, 'download_email_attachment_for_account'
+        ) as download_mock:
+            response = self.client.get(
+                f'/api/share/email/{token}/email/msg-1/attachments/ordinary-image'
+                '?folder=inbox&method=graph&inline=1'
+            )
+
+        self.assertEqual(response.status_code, 404)
+        detail_mock.assert_called_once()
+        download_mock.assert_not_called()
+
+    def test_inline_attachment_share_rejects_revoked_share_and_out_of_scope_folder(self):
+        account_id = self._insert_account()
+        share = self._create_share(account_id)
+        token = self._token_from_share_url(share['share_url'])
+        self.client.post(f"/api/email-shares/{share['id']}/cancel")
+
+        with patch.object(web_outlook_app, 'fetch_email_detail_for_account') as detail_mock, patch.object(
+            web_outlook_app, 'download_email_attachment_for_account'
+        ) as download_mock:
+            revoked = self.client.get(
+                f'/api/share/email/{token}/email/msg-1/attachments/att-inline'
+                '?folder=inbox&method=graph&inline=1'
+            )
+
+            active_share = self._create_share(account_id)
+            active_token = self._token_from_share_url(active_share['share_url'])
+            out_of_scope = self.client.get(
+                f'/api/share/email/{active_token}/email/msg-1/attachments/att-inline'
+                '?folder=deleteditems&method=graph&inline=1'
+            )
+
+        self.assertEqual(revoked.status_code, 404)
+        self.assertEqual(revoked.get_json()['status'], 'revoked')
+        self.assertEqual(out_of_scope.status_code, 400)
+        detail_mock.assert_not_called()
+        download_mock.assert_not_called()
+
+    def test_inline_attachment_share_rejects_account_mismatch(self):
+        account_id = self._insert_account()
+        share = self._create_share(account_id)
+        token = self._token_from_share_url(share['share_url'])
+
+        with patch.object(web_outlook_app, 'fetch_email_detail_for_account') as detail_mock, patch.object(
+            web_outlook_app, 'download_email_attachment_for_account'
+        ) as download_mock:
+            response = self.client.get(
+                f'/api/share/email/{token}/email/msg-1/attachments/att-inline'
+                '?folder=inbox&method=graph&inline=1&email=other%40example.com'
+            )
+
+        self.assertEqual(response.status_code, 403)
+        detail_mock.assert_not_called()
+        download_mock.assert_not_called()
+
+    def test_expired_share_cannot_download_inline_attachment(self):
+        account_id = self._insert_account()
+        expired_token = 'expired-inline-image-token'
+        with self.app.app_context():
+            db = web_outlook_app.get_db()
+            db.execute(
+                '''
+                INSERT INTO email_share_links (
+                    account_id, token_hash, token_encrypted, expires_at, never_expires
+                )
+                VALUES (?, ?, ?, '2000-01-01 00:00:00', 0)
+                ''',
+                (
+                    account_id,
+                    web_outlook_app.hash_email_share_token(expired_token),
+                    web_outlook_app.encrypt_data(expired_token),
+                )
+            )
+            db.commit()
+
+        with patch.object(web_outlook_app, 'fetch_email_detail_for_account') as detail_mock, patch.object(
+            web_outlook_app, 'download_email_attachment_for_account'
+        ) as download_mock:
+            response = self.client.get(
+                f'/api/share/email/{expired_token}/email/msg-1/attachments/att-inline'
+                '?folder=inbox&method=graph&inline=1'
+            )
+
+        self.assertEqual(response.status_code, 404)
+        self.assertEqual(response.get_json()['status'], 'expired')
+        detail_mock.assert_not_called()
+        download_mock.assert_not_called()
 
     def test_share_access_timestamp_is_throttled(self):
         account_id = self._insert_account()
@@ -352,6 +728,22 @@ class EmailShareLinkTests(unittest.TestCase):
         shares = list_response.get_json()['shares']
         self.assertEqual(len(shares), 0)
 
+    def test_share_page_passes_privacy_assets_hash(self):
+        account_id = self._insert_account()
+        share = self._create_share(account_id)
+        token = self._token_from_share_url(share['share_url'])
+
+        with patch.object(
+            web_outlook_app, 'compute_static_assets_hash', return_value='share-privacy-hash'
+        ) as hash_mock:
+            response = self.client.get(f'/share/email/{token}')
+
+        self.assertEqual(response.status_code, 200)
+        html = response.get_data(as_text=True)
+        self.assertIn('/static/js/mail-privacy.js?v=share-privacy-hash', html)
+        self.assertIn('/static/js/email-share.js?v=share-privacy-hash', html)
+        hash_mock.assert_called_once_with(('js/mail-privacy.js', 'js/email-share.js'))
+
 
 class EmailShareFrontendContractTests(unittest.TestCase):
     def test_admin_ui_contains_share_entry_points(self):
@@ -379,7 +771,6 @@ class EmailShareFrontendContractTests(unittest.TestCase):
         self.assertNotIn("shareStatusAttr !== 'active'", share_js)
         self.assertNotIn('/api/emails/delete', share_js)
         self.assertNotIn('/api/email-shares', share_js)
-
 
 if __name__ == '__main__':
     unittest.main()

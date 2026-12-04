@@ -1,4 +1,4 @@
-        /* global AGGREGATED_INBOX_ACCOUNT_KEY, accountsCache, buildEmailDetailRequestUrl, buildEmailTranslateRequestPayload, closeAllModals, currentAccount, currentAccountListSource, currentEmailDetail, currentEmailId, currentFolder, currentGroupId, currentMethod, DOMPurify, emailTranslateCache, ensureAiTranslateReady, escapeHtml, fetchWithTimeout, formatDate, getEmailTranslateBucket, getEmailTranslateCacheKey, handleApiError, hideModal, isAggregatedInboxMode, isNormalMailLocalRetentionEnabled, isTempEmailGroup, markEmailHasAiDraft, providerDisplayName, resolveEmailNoteAccountEmail, resolveEmailNoteContact, rewriteEmailHtmlInlineImages, saveEmailNote, setModalVisible, showModal, showToast, stripEmbeddedMediaForTranslate */
+        /* global AGGREGATED_INBOX_ACCOUNT_KEY, MailPrivacy, accountsCache, buildEmailDetailRequestUrl, buildEmailTranslateRequestPayload, closeAllModals, currentAccount, currentAccountListSource, currentEmailDetail, currentEmailId, currentFolder, currentGroupId, currentMethod, DOMPurify, emailTranslateCache, ensureAiTranslateReady, escapeHtml, fetchWithTimeout, formatDate, getEmailPrivacyInlineImageOptions, getEmailTranslateBucket, getEmailTranslateCacheKey, handleApiError, hideModal, isAggregatedInboxMode, isNormalMailLocalRetentionEnabled, isTempEmailGroup, markEmailHasAiDraft, providerDisplayName, resolveEmailNoteAccountEmail, resolveEmailNoteContact, rewriteEmailHtmlInlineImages, saveEmailNote, setModalVisible, showModal, showToast, stripEmbeddedMediaForTranslate */
 
         const COMPOSE_ATTACHMENT_MAX_BYTES = 25 * 1024 * 1024;
         const COMPOSE_ATTACHMENT_TOTAL_MAX_BYTES = 25 * 1024 * 1024;
@@ -1149,6 +1149,9 @@
             const frame = document.getElementById('composeHistoryPreviewFrame');
             const text = document.querySelector('#composeHistoryPreviewBody .email-body-text');
             if (frame) frame.style.display = visible ? '' : 'none';
+            document.querySelectorAll('#composeHistoryPreviewBody .mail-privacy-notice').forEach((notice) => {
+                notice.style.display = visible ? '' : 'none';
+            });
             if (text) text.style.display = visible ? '' : 'none';
         }
 
@@ -1276,17 +1279,18 @@
             }
         }
 
-        function sanitizeComposeHistoryPreviewHtml(html, email) {
+        function sanitizeComposeHistoryPreviewHtml(html, email, privacyOptions = null) {
             let bodyHtml = String(html || '');
             if (typeof rewriteEmailHtmlInlineImages === 'function') {
-                bodyHtml = rewriteEmailHtmlInlineImages(bodyHtml, email);
+                bodyHtml = rewriteEmailHtmlInlineImages(bodyHtml, email, privacyOptions);
             }
             if (typeof DOMPurify !== 'undefined' && DOMPurify.sanitize) {
                 return DOMPurify.sanitize(bodyHtml, {
-                    ALLOWED_TAGS: ['a', 'b', 'i', 'u', 'strong', 'em', 'p', 'br', 'div', 'span', 'img', 'table', 'tr', 'td', 'th', 'thead', 'tbody', 'ul', 'ol', 'li', 'h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'blockquote', 'pre', 'code'],
-                    ALLOWED_ATTR: ['href', 'src', 'alt', 'title', 'style', 'class', 'width', 'height', 'align', 'border', 'cellpadding', 'cellspacing'],
+                    FORCE_BODY: true,
+                    ALLOWED_TAGS: ['a', 'b', 'i', 'u', 'strong', 'em', 'p', 'br', 'div', 'span', 'img', 'picture', 'source', 'style', 'table', 'tr', 'td', 'th', 'thead', 'tbody', 'ul', 'ol', 'li', 'h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'blockquote', 'pre', 'code'],
+                    ALLOWED_ATTR: ['href', 'src', 'srcset', 'sizes', 'media', 'type', 'background', 'alt', 'title', 'style', 'class', 'width', 'height', 'align', 'border', 'cellpadding', 'cellspacing'],
                     ALLOW_DATA_ATTR: false,
-                    FORBID_TAGS: ['script', 'style', 'iframe', 'object', 'embed', 'form', 'input', 'button'],
+                    FORBID_TAGS: ['script', 'iframe', 'object', 'embed', 'form', 'input', 'button'],
                 });
             }
             return escapeHtml(bodyHtml);
@@ -1342,7 +1346,7 @@
                 const isHtml = email.body_type === 'html'
                     || (email.body && (String(email.body).includes('<html') || String(email.body).includes('<div') || String(email.body).includes('<p>')));
                 const bodyContent = isHtml
-                    ? '<iframe id="composeHistoryPreviewFrame" class="compose-history-preview-frame" sandbox="allow-same-origin"></iframe>'
+                    ? '<iframe id="composeHistoryPreviewFrame" class="compose-history-preview-frame" sandbox="allow-same-origin allow-popups allow-popups-to-escape-sandbox"></iframe>'
                     : `<div class="email-body-text">${escapeHtml(email.body || '')}</div>`;
                 body.innerHTML = `
                     <div class="email-detail-subject">${escapeHtml(email.subject || item.subject || '无主题')}</div>
@@ -1373,8 +1377,13 @@
                 if (isHtml) {
                     const iframe = document.getElementById('composeHistoryPreviewFrame');
                     if (iframe) {
-                        const sanitizedBody = sanitizeComposeHistoryPreviewHtml(email.body || '', email);
-                        iframe.srcdoc = `<!DOCTYPE html><html><head><meta charset="UTF-8"><style>body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;font-size:15px;line-height:1.6;color:#333;margin:0;padding:0;}img{max-width:100%;height:auto;}</style></head><body>${sanitizedBody}</body></html>`;
+                        const inlineImageOptions = getEmailPrivacyInlineImageOptions(email);
+                        const bodyHtml = rewriteEmailHtmlInlineImages(email.body || '', email, inlineImageOptions);
+                        MailPrivacy.mount(iframe, bodyHtml, {
+                            sanitize: html => sanitizeComposeHistoryPreviewHtml(html, email, inlineImageOptions),
+                            ...inlineImageOptions,
+                            style: "body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;font-size:15px;line-height:1.6;color:#333;margin:0;padding:0;}img{max-width:100%;height:auto;}"
+                        });
                         iframe.onload = () => {
                             try {
                                 const doc = iframe.contentDocument;
