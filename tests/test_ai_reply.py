@@ -88,7 +88,7 @@ class AiReplyTestCase(unittest.TestCase):
 
     def test_pricing_catalog_pages_and_standard_estimator(self):
         from datetime import date
-        from outlook_web.ai.pricing import pricing_catalog, standard_token_rates
+        from outlook_web.ai.pricing import pricing_catalog, pricing_overview, standard_token_rates
 
         self.assertIn(self.app.test_client().get('/ai/pricing').status_code, (302, 401))
         self.assertEqual(self.client.get('/ai/pricing?provider=unknown').status_code, 404)
@@ -104,6 +104,8 @@ class AiReplyTestCase(unittest.TestCase):
                 self.assertEqual(response.status_code, 200)
                 for name in names:
                     self.assertIn(name, response.data)
+                if provider in ('gemini', 'deepseek'):
+                    self.assertIn(b'id="pricingOverview"', response.data)
                 for group in catalog['providers'][provider]['sections']:
                     for table in group['tables']:
                         self.assertTrue(table['rows'])
@@ -120,6 +122,12 @@ class AiReplyTestCase(unittest.TestCase):
         self.assertEqual(standard_token_rates('deepseek', 'deepseek-flash', 1000, pricing_date=now),
                          (300, 6, None, 1200))
         self.assertIsNone(standard_token_rates('openai', 'gpt-image-2', 1000, pricing_date=now))
+        gemini = {row[0]: row[2:5] for row in pricing_overview('gemini')}
+        self.assertEqual(gemini['gemini-4-hydrogen'], ('$1.5', '$7.5', '$0.075'))
+        self.assertEqual(gemini['gemini-3.8-flash'], ('$0.75', '$3.75', '$0.075'))
+        deepseek = {(row[0], row[1]): row[2:5] for row in pricing_overview('deepseek')}
+        self.assertEqual(deepseek['deepseek-flash', '峰时'], ('$0.3', '$1.2', '$0.006'))
+        self.assertEqual(deepseek['deepseek-flash', '非峰时'], ('$0.15', '$0.6', '$0.003'))
 
     def test_openai_endpoint_and_remark_are_saved_and_used(self):
         endpoint = '/api/ai/settings'

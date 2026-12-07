@@ -26,7 +26,7 @@ from outlook_web.ai.precheck import (
     normalize_precheck_folder,
     process_inbox_precheck_item,
 )
-from outlook_web.ai.pricing import pricing_catalog
+from outlook_web.ai.pricing import pricing_catalog, pricing_overview
 from outlook_web.ai.service import analyze_email, refine_reply, translate_email_to_zh
 from outlook_web.ai.settings import (
     admin_ai_reply_settings,
@@ -206,6 +206,7 @@ def ai_pricing_page():
         catalog=catalog,
         provider=provider,
         pricing=catalog['providers'][provider],
+        overview=pricing_overview(provider),
         frontend_asset_hash=compute_static_assets_hash(('css/ai_admin.css', 'js/ai_pricing.js')),
     )
 

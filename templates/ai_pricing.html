@@ -33,13 +33,57 @@
                 </label>
                 <a href="{{ pricing.source }}" target="_blank" rel="noopener noreferrer">{{ pricing.name }} 官方价目表</a>
             </div>
+            {% if overview %}
+                <div class="pricing-table-wrap" id="pricingOverview">
+                    <table class="table pricing-table pricing-overview">
+                        <caption>文本价格对比<span>美元 / 百万 Token · 缓存列为命中缓存的输入价格</span></caption>
+                        <thead>
+                            <tr>
+                                <th scope="col">模型</th>
+                                <th scope="col">档位</th>
+                                <th scope="col">输入</th>
+                                <th scope="col">输出</th>
+                                <th scope="col">缓存</th>
+                                <th scope="col">完整费率</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for model, tier, input_price, output_price, cache_price, detail_index in overview %}
+                                <tr data-pricing-overview-row>
+                                    <th scope="row"><code>{{ model }}</code></th>
+                                    <td>{{ tier }}</td>
+                                    <td>{{ input_price }}</td>
+                                    <td>{{ output_price }}</td>
+                                    <td>{{ cache_price }}</td>
+                                    <td><a data-pricing-detail href="#pricing-detail-{{ detail_index }}" aria-label="查看 {{ model }} 完整费率">查看</a></td>
+                                </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            {% endif %}
             <ul class="pricing-notes hint">
                 {% for note in pricing.notes %}<li>{{ note }}</li>{% endfor %}
             </ul>
             <p id="pricingEmpty" role="status" hidden>没有匹配的模型或费率。</p>
 
+            {% if overview %}<h2 class="pricing-detail-heading">完整费率</h2>{% endif %}
+            {% set labels = {
+                'Standard': '标准',
+                'Batch': '批处理（Batch）',
+                'Feature': '计费项目',
+                'Free Tier': '免费层',
+                'Paid Tier, per 1M tokens in USD': '付费层 · 美元 / 百万 Token',
+                'Input price': '输入价格',
+                'Output price': '输出价格',
+                'Output price (including thinking tokens)': '输出价格（含思考 Token）',
+                'Context caching price': '缓存价格',
+                'Context caching (storage)': '缓存存储',
+                'Grounding with Google Search': 'Google 搜索',
+                'Grounding with Google Maps': 'Google 地图'
+            } %}
             {% for section in pricing.sections %}
-                <details class="pricing-section" data-pricing-section{% if loop.first %} open{% endif %}>
+                <details class="pricing-section" id="pricing-detail-{{ loop.index0 }}" data-pricing-section{% if loop.first and not overview %} open{% endif %}>
                     <summary>
                         {{ section.title }}
                         {% if section.id %}<code>{{ section.id }}</code>{% endif %}
@@ -50,11 +94,11 @@
                     {% for price_table in section.tables %}
                         <div class="pricing-table-wrap" data-pricing-table>
                             <table class="table pricing-table">
-                                <caption>{{ price_table.label }}{% if price_table.unit %}<span>{{ price_table.unit }}</span>{% endif %}</caption>
-                                <thead><tr>{% for column in price_table.headers %}<th scope="col">{{ column }}</th>{% endfor %}</tr></thead>
+                                <caption data-original-label="{{ price_table.label }}">{{ labels.get(price_table.label, price_table.label) }}{% if price_table.unit %}<span>{{ price_table.unit }}</span>{% endif %}</caption>
+                                <thead><tr>{% for column in price_table.headers %}<th scope="col">{{ labels.get(column, column) }}</th>{% endfor %}</tr></thead>
                                 <tbody>
                                     {% for row in price_table.rows %}
-                                        <tr>{% for cell in row %}<td>{{ cell }}</td>{% endfor %}</tr>
+                                        <tr>{% for cell in row %}<td{% if labels.get(cell) %} data-original-label="{{ cell }}"{% endif %}>{{ labels.get(cell, cell) }}</td>{% endfor %}</tr>
                                     {% endfor %}
                                 </tbody>
                             </table>

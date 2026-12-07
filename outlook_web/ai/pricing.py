@@ -44,6 +44,40 @@ _GEMINI_TEXT_MODELS = {
 }
 
 
+def _display_rate(value):
+    if value is None:
+        return '—'
+    return '$' + format(Decimal(value).scaleb(-3).normalize(), 'f')
+
+
+@lru_cache(maxsize=3)
+def pricing_overview(provider):
+    catalog = pricing_catalog()
+    sections = catalog['providers'][provider]['sections']
+    if provider == 'gemini':
+        snapshot_date = date.fromisoformat(catalog['as_of'])
+        rows = []
+        for index, section in enumerate(sections):
+            model = section.get('id')
+            rates = standard_token_rates(provider, model, 0, pricing_date=snapshot_date)
+            if rates:
+                input_rate, cached, _, output = rates
+                rows.append((model, '历史费率' if model == 'gemini-2.5-flash' else '标准',
+                             _display_rate(input_rate), _display_rate(output), _display_rate(cached), index))
+        return rows
+    if provider == 'deepseek':
+        table = sections[0]['tables'][0]
+        rows = []
+        for column, model in enumerate(table['headers'][1:], start=1):
+            for period, label in (('PEAK', '峰时'), ('OFF-PEAK', '非峰时')):
+                prices = {row[0].split(' · ')[1]: row[column] for row in table['rows']
+                          if row[0].split(' · ')[-1] == period}
+                rows.append((model, label, prices['1M INPUT TOKENS (CACHE MISS)'],
+                             prices['1M OUTPUT TOKENS'], prices['1M INPUT TOKENS (CACHE HIT)'], 0))
+        return rows
+    return []
+
+
 @lru_cache(maxsize=1)
 def _gemini_standard():
     rates = {}

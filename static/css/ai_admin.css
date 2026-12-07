@@ -104,6 +104,10 @@ body {
 .pricing-table caption span { display: block; margin-top: 4px; color: var(--ai-muted); font-size: 0.85rem; font-weight: 400; }
 .pricing-table td { vertical-align: top; font-variant-numeric: tabular-nums; }
 .pricing-table td:first-child { min-width: 135px; }
+.pricing-overview th, .pricing-overview td { white-space: nowrap; }
+.pricing-overview tbody th { text-align: start; font-weight: 500; }
+.pricing-overview tbody td { font-variant-numeric: tabular-nums; }
+.pricing-detail-heading { font-size: 1rem; margin: 20px 0 8px; }
 
 .ai-panel {
     display: none;
