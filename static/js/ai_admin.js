@@ -2,6 +2,11 @@
     let csrfToken = null;
     let activeProvider = null;
     const modelByProvider = new Map();
+    const openaiEfforts = {
+        reasoning_effort: { id: 'openaiReasoningEffort', defaultValue: 'medium' },
+        translation_reasoning_effort: { id: 'openaiTranslationEffort', defaultValue: 'low' },
+    };
+    let openaiEffortPreferences = {};
 
     function showToast(message, isError = false) {
         const el = document.getElementById('toast');
@@ -125,7 +130,10 @@
         document.getElementById('geminiHydrogenTranslationThinking').value =
             s.gemini_hydrogen.translation_thinking_level;
         document.getElementById('geminiHydrogenTokens').value = s.gemini_hydrogen.max_output_tokens;
-        renderHydrogenSettings();
+        const openaiGeneration = s.openai_generation || {};
+        openaiEffortPreferences = { ...openaiGeneration };
+        document.getElementById('openaiMaxOutputTokens').value = openaiGeneration.max_output_tokens ?? 16384;
+        renderGenerationSettings();
         document.getElementById('geminiBaseUrl').value = s.gemini_base_url || '';
         document.getElementById('deepseekBaseUrl').value = s.deepseek_base_url || '';
         document.getElementById('systemPersona').value = s.system_persona || '';
@@ -213,8 +221,43 @@
             document.getElementById('aiModel').value.trim().toLowerCase() === 'gemini-4-hydrogen';
     }
 
-    function renderHydrogenSettings() {
+    function renderGenerationSettings() {
         document.getElementById('geminiHydrogenGroup').hidden = !usesHydrogen();
+        const group = document.getElementById('openaiGenerationGroup');
+        group.hidden = activeProvider !== 'openai';
+        if (group.hidden) return;
+
+        const input = document.getElementById('aiModel');
+        const model = (input.value.trim() || document.getElementById('aiProvider').selectedOptions[0].dataset.defaultModel)
+            .toLowerCase().replace(/-\d{4}-\d{2}-\d{2}$/, '');
+        const modelEfforts = JSON.parse(group.dataset.modelEfforts);
+        const levels = Object.hasOwn(modelEfforts, model) ? modelEfforts[model] : [];
+        document.getElementById('openaiReasoningHint').hidden = levels.length > 0;
+        for (const [field, config] of Object.entries(openaiEfforts)) {
+            const select = document.getElementById(config.id);
+            select.replaceChildren(new Option('由模型决定', 'default'));
+            for (const level of levels) {
+                select.add(new Option(level === config.defaultValue ? `${level}（默认）` : level, level));
+            }
+            const saved = openaiEffortPreferences[field];
+            select.disabled = levels.length === 0;
+            select.value = select.disabled || saved === 'default' ? 'default'
+                : levels.includes(saved) ? saved : config.defaultValue;
+        }
+    }
+
+    function collectOpenaiGeneration() {
+        if (activeProvider !== 'openai') return {};
+        const tokens = document.getElementById('openaiMaxOutputTokens').valueAsNumber;
+        if (!Number.isInteger(tokens) || tokens < 1024 || tokens > 128000) {
+            throw new Error('OpenAI 最大输出 Token 必须是 1024–128000 的整数');
+        }
+        const generation = { max_output_tokens: tokens };
+        for (const [field, config] of Object.entries(openaiEfforts)) {
+            const select = document.getElementById(config.id);
+            if (!select.disabled) generation[field] = select.value;
+        }
+        return { openai_generation: generation };
     }
 
     function renderGeminiProxyStatus() {
@@ -263,6 +306,7 @@
             cloudflare_model: document.getElementById('clefModel').value,
             cloudflare_remark: document.getElementById('clefRemark').value.trim(),
             ...collectHydrogenSettings(),
+            ...collectOpenaiGeneration(),
             ...extra,
         };
         const geminiKey = document.getElementById('geminiApiKey').value.trim();
@@ -347,7 +391,7 @@
             btn.title = model.display_name || model.id;
             btn.addEventListener('click', () => {
                 document.getElementById('aiModel').value = model.id;
-                renderHydrogenSettings();
+                renderGenerationSettings();
                 root.querySelectorAll('.model-chip').forEach((el) => el.classList.remove('active'));
                 btn.classList.add('active');
                 showToast(`已选择模型：${model.id}`);
@@ -381,7 +425,7 @@
     async function testSettings() {
         const data = await api('/api/ai/settings/test', {
             method: 'POST',
-            body: JSON.stringify({ ...collectCredentialOverrides(), ...collectHydrogenSettings() }),
+            body: JSON.stringify({ ...collectCredentialOverrides(), ...collectHydrogenSettings(), ...collectOpenaiGeneration() }),
         });
         showToast(`连接成功：${data.provider} / ${data.model}`);
     }
@@ -548,9 +592,14 @@
             model.value = modelByProvider.get(activeProvider) ?? event.target.selectedOptions[0]?.dataset.defaultModel ?? '';
             document.getElementById('aiModelList').hidden = true;
             document.getElementById('aiModelListHint').textContent = '';
-            renderHydrogenSettings();
+            renderGenerationSettings();
         });
-        document.getElementById('aiModel').addEventListener('input', renderHydrogenSettings);
+        document.getElementById('aiModel').addEventListener('input', renderGenerationSettings);
+        for (const [field, config] of Object.entries(openaiEfforts)) {
+            document.getElementById(config.id).addEventListener('change', event => {
+                openaiEffortPreferences[field] = event.target.value;
+            });
+        }
         document.getElementById('geminiSocksEnabled').addEventListener('change', renderGeminiProxyStatus);
         document.querySelectorAll('.ai-tab').forEach((btn) => {
             btn.addEventListener('click', () => switchTab(btn.dataset.tab));

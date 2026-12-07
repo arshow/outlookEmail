@@ -32,7 +32,9 @@ from outlook_web.ai.settings import (
     parse_socks5,
     public_ai_reply_settings,
     save_ai_reply_settings,
+    OPENAI_MODEL_EFFORTS,
     validate_gemini_hydrogen,
+    validate_openai_generation,
 )
 from outlook_web.mail_reply_address import attach_preferred_reply_address
 
@@ -183,6 +185,7 @@ def ai_admin_page():
     return render_template(
         'ai_admin.html',
         openai_default_model=DEFAULT_OPENAI_MODEL,
+        openai_model_efforts=OPENAI_MODEL_EFFORTS,
         frontend_asset_hash=compute_static_assets_hash(('js/ai_admin.js',)),
     )
 
@@ -262,6 +265,10 @@ def api_ai_settings_test():
             settings['gemini_hydrogen'] = validate_gemini_hydrogen(
                 data['gemini_hydrogen'],
                 default_translation_level=settings['gemini_hydrogen']['translation_thinking_level'],
+            )
+        if 'openai_generation' in data:
+            settings['openai_generation'] = validate_openai_generation(
+                data['openai_generation'], saved=settings['openai_generation'],
             )
         result = test_provider_connection(settings, provider=provider or None)
         return jsonify(result)

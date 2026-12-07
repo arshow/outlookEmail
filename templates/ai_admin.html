@@ -95,6 +95,27 @@
                         </label>
                     </div>
                 </fieldset>
+                <fieldset class="ai-hydrogen" id="openaiGenerationGroup" data-model-efforts='{{ openai_model_efforts | tojson }}' hidden>
+                    <legend>OpenAI 生成参数</legend>
+                    <div class="ai-hydrogen-grid">
+                        <label>
+                            智能回复思考等级
+                            <select id="openaiReasoningEffort"></select>
+                            <span class="hint">用于邮件分析、生成回复、润色和测试连接。</span>
+                        </label>
+                        <label>
+                            AI 翻译思考等级
+                            <select id="openaiTranslationEffort"></select>
+                            <span class="hint">用于邮件翻译和回复草稿的翻译。</span>
+                        </label>
+                        <label>
+                            最大输出 Token
+                            <input type="number" id="openaiMaxOutputTokens" min="1024" max="128000" step="1" value="16384">
+                            <span class="hint">两种用途共用此上限，包含思考与正文。</span>
+                        </label>
+                    </div>
+                    <p class="hint" id="openaiReasoningHint" hidden>当前模型没有已确认的思考等级，按模型默认行为执行。</p>
+                </fieldset>
             </section>
 
             <section class="ai-section" aria-labelledby="ai-connections-heading">

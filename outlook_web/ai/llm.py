@@ -19,7 +19,12 @@ from outlook_web.ai.constants import (
     OPENAI_API_BASE_URL,
     PROVIDER_GEMINI,
 )
-from outlook_web.ai.settings import DEFAULT_GEMINI_HYDROGEN, normalize_openai_base_url
+from outlook_web.ai.settings import (
+    DEFAULT_GEMINI_HYDROGEN,
+    DEFAULT_OPENAI_GENERATION,
+    normalize_openai_base_url,
+    openai_model_efforts,
+)
 
 
 def _normalize_base_url(value: str, default: str) -> str:
@@ -299,14 +304,17 @@ def call_openai(
     prompt: str,
     max_output_tokens: int,
     base_url: str = '',
+    generation: Optional[Dict[str, Any]] = None,
+    translation: bool = False,
     timeout: int = 90,
     on_usage=None,
 ) -> str:
     if not api_key:
         raise ValueError('未配置 OpenAI API Key')
     root = normalize_openai_base_url(base_url)
+    model = model or DEFAULT_OPENAI_MODEL
     body = {
-        'model': model or DEFAULT_OPENAI_MODEL,
+        'model': model,
         'input': prompt,
         'instructions': 'Return a valid JSON object.',
         'text': {'format': {'type': 'json_object'}},
@@ -314,6 +322,15 @@ def call_openai(
         'store': False,
         'service_tier': 'default',
     }
+    if generation is not None:
+        body['max_output_tokens'] = generation.get('max_output_tokens', max_output_tokens)
+        field = 'translation_reasoning_effort' if translation else 'reasoning_effort'
+        effort = generation.get(field, DEFAULT_OPENAI_GENERATION[field])
+        levels = openai_model_efforts(model)
+        if levels and effort != 'default':
+            body['reasoning'] = {
+                'effort': effort if effort in levels else DEFAULT_OPENAI_GENERATION[field],
+            }
     try:
         response = requests.post(
             f'{root}/responses',
@@ -373,6 +390,8 @@ def call_structured_model(
     gemini_socks5: Optional[Dict[str, Any]] = None,
     thinking_budget: Optional[int] = None,
     gemini_hydrogen: Optional[Dict[str, Any]] = None,
+    openai_generation: Optional[Dict[str, Any]] = None,
+    openai_translation: bool = False,
     on_model_usage=None,
 ) -> str:
     provider_name = str(provider or '').strip().lower()
@@ -383,6 +402,8 @@ def call_structured_model(
             prompt=prompt,
             max_output_tokens=max_output_tokens,
             base_url=openai_base_url,
+            generation=openai_generation,
+            translation=openai_translation,
             on_usage=on_model_usage,
         )
     if provider_name == PROVIDER_DEEPSEEK:
@@ -637,6 +658,7 @@ def test_provider_connection(settings: Dict[str, Any], provider: Optional[str] =
             prompt=prompt,
             max_output_tokens=1024,
             base_url=str(settings.get('openai_base_url') or ''),
+            generation=settings.get('openai_generation') or DEFAULT_OPENAI_GENERATION,
             timeout=45,
             on_usage=settings.get('on_model_usage'),
         )

@@ -49,6 +49,7 @@ class AiReplyTestCase(unittest.TestCase):
                 'ai_reply_openai_api_key',
                 'ai_reply_openai_base_url',
                 'ai_reply_openai_remark',
+                'ai_reply_openai_generation',
                 'ai_reply_gemini_remark',
                 'ai_reply_deepseek_remark',
                 'ai_reply_gemini_base_url',
@@ -195,6 +196,8 @@ class AiReplyTestCase(unittest.TestCase):
             self.assertEqual(body['text']['format'], {'type': 'json_object'})
             self.assertFalse(body['store'])
             self.assertEqual(body['model'], 'gpt-6-luna')
+            self.assertEqual(body['reasoning'], {'effort': 'medium'})
+            self.assertEqual(body['max_output_tokens'], 16384)
         billing = self.client.get('/api/ai/billing').json['models']
         self.assertEqual(billing, [{
             'provider': 'openai', 'model': 'gpt-6-luna', 'requests': 1, 'input_tokens': 1000,
@@ -205,6 +208,70 @@ class AiReplyTestCase(unittest.TestCase):
         self.assertFalse(cleared.json['settings']['openai_api_key_configured'])
         self.assertEqual(cleared.json['settings']['openai_api_key'], '')
         self.assertFalse(self.client.get('/api/ai/status').json['ready'])
+
+    def test_openai_generation_settings_control_each_call_and_respect_model_capability(self):
+        endpoint = '/api/ai/settings'
+        defaults = self.client.get(endpoint).json['settings']['openai_generation']
+        self.assertEqual(defaults, {
+            'reasoning_effort': 'medium', 'translation_reasoning_effort': 'low', 'max_output_tokens': 16384,
+        })
+        saved = {'reasoning_effort': 'high', 'translation_reasoning_effort': 'none', 'max_output_tokens': 24000}
+        result = self.client.put(endpoint, json={
+            'enabled': True, 'provider': 'openai', 'openai_api_key': 'test-key', 'openai_generation': saved,
+        })
+        self.assertEqual(result.json['settings']['openai_generation'], saved)
+        invalid = self.client.put(endpoint, json={'openai_generation': {'max_output_tokens': 128001}})
+        self.assertEqual(invalid.status_code, 400)
+
+        def payload(text):
+            return {'status': 'completed', 'output': [
+                {'type': 'message', 'content': [{'type': 'output_text', 'text': text}]},
+            ]}
+
+        with patch('outlook_web.ai.llm.requests.post') as post:
+            post.return_value.status_code = 200
+            post.return_value.json.return_value = payload('{"ok":true,"provider":"openai"}')
+            test = self.client.post(f'{endpoint}/test', json={
+                'model': 'gpt-6.2-sol-2026-12-01',
+                'openai_generation': {'reasoning_effort': 'none', 'max_output_tokens': 8000},
+            })
+            self.assertEqual(test.status_code, 200, test.json)
+            self.assertEqual(post.call_args.kwargs['json']['reasoning'], {'effort': 'medium'})
+            self.assertEqual(post.call_args.kwargs['json']['max_output_tokens'], 8000)
+
+            for model in ('gpt-4o', 'custom-gateway-model'):
+                test = self.client.post(f'{endpoint}/test', json={'model': model})
+                self.assertEqual(test.status_code, 200)
+                self.assertNotIn('reasoning', post.call_args.kwargs['json'])
+            test = self.client.post(f'{endpoint}/test', json={
+                'openai_generation': {'reasoning_effort': 'default'},
+            })
+            self.assertEqual(test.status_code, 200)
+            self.assertNotIn('reasoning', post.call_args.kwargs['json'])
+
+            post.return_value.json.return_value = payload('{"subjectZh":"你好","bodyZh":"谢谢"}')
+            translated = self.client.post('/api/ai/translate', json={'subject': 'Hello', 'text': 'Thanks'})
+            self.assertEqual(translated.json['body_translation'], '谢谢')
+            self.assertEqual(post.call_args.kwargs['json']['reasoning'], {'effort': 'none'})
+            self.assertEqual(post.call_args.kwargs['json']['max_output_tokens'], 24000)
+
+            post.reset_mock()
+            post.return_value.json.side_effect = [
+                payload('{"replyText":"Thank you!"}'),
+                payload('{"replyTextZh":"谢谢！"}'),
+                payload('{"replyText":"Merci","replyTextZh":"谢谢"}'),
+            ]
+            refined = self.client.post('/api/ai/refine', json={'reply_text': 'Thanks', 'mode': 'politer'})
+            self.assertEqual(refined.json['reply']['replyTextZh'], '谢谢！')
+            draft_translation = self.client.post('/api/ai/refine', json={
+                'reply_text': 'Thanks', 'mode': 'translate', 'target_language': 'fr',
+            })
+            self.assertEqual(draft_translation.json['reply']['replyText'], 'Merci')
+            self.assertEqual([call.kwargs['json']['reasoning']['effort'] for call in post.call_args_list],
+                             ['high', 'none', 'none'])
+            self.assertTrue(all(call.kwargs['json']['max_output_tokens'] == 24000 for call in post.call_args_list))
+
+        self.assertEqual(self.client.get(endpoint).json['settings']['openai_generation'], saved)
 
     def test_openai_billing_counts_incomplete_and_unpriced_responses(self):
         endpoint = '/api/ai/settings/test'
