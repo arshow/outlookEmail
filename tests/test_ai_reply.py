@@ -46,6 +46,7 @@ class AiReplyTestCase(unittest.TestCase):
                 'ai_reply_model',
                 'ai_reply_gemini_api_key',
                 'ai_reply_deepseek_api_key',
+                'ai_reply_deepseek_generation',
                 'ai_reply_openai_api_key',
                 'ai_reply_openai_base_url',
                 'ai_reply_openai_remark',
@@ -428,6 +429,46 @@ class AiReplyTestCase(unittest.TestCase):
 
         current = self.client.get('/api/ai/settings').get_json()['settings']
         self.assertEqual(current['gemini_hydrogen'], saved)
+
+    def test_deepseek_generation_settings_apply_to_supported_models(self):
+        endpoint = '/api/ai/settings'
+        self.assertEqual(self.client.get(endpoint).json['settings']['deepseek_generation'], {
+            'reasoning_effort': 'high', 'translation_reasoning_effort': 'low', 'max_output_tokens': 16384,
+        })
+        configured = {'reasoning_effort': 'max', 'translation_reasoning_effort': 'none',
+                      'max_output_tokens': 24000}
+        saved = self.client.put(endpoint, json={
+            'enabled': True, 'provider': 'openai', 'deepseek_api_key': 'ds-test',
+            'deepseek_generation': configured,
+            'gemini_hydrogen': {'thinking_level': 'high', 'max_output_tokens': 8192},
+        })
+        self.assertEqual(saved.json['settings']['provider'], 'openai')
+        self.assertEqual(saved.json['settings']['deepseek_generation'], configured)
+        self.assertEqual(saved.json['settings']['gemini_hydrogen']['thinking_level'], 'high')
+        invalid = self.client.put(endpoint, json={'deepseek_generation': {'reasoning_effort': 'medium'}})
+        self.assertEqual(invalid.status_code, 400)
+        self.client.put(endpoint, json={'provider': 'deepseek', 'model': 'deepseek-flash'})
+
+        with patch('outlook_web.ai.llm.requests.post') as post:
+            post.return_value.status_code = 200
+            completion = {'finish_reason': 'stop', 'message': {'content': '{"ok":true}'}}
+            post.return_value.json.return_value = {'choices': [completion]}
+            response = self.client.post(f'{endpoint}/test', json={})
+            self.assertEqual(response.status_code, 200)
+            body = post.call_args.kwargs['json']
+            self.assertEqual(body['reasoning_effort'], 'max')
+            self.assertEqual(body['max_tokens'], 24000)
+            self.assertNotIn('temperature', body)
+
+            completion['message']['content'] = '{"subjectZh":"测试","bodyZh":"谢谢"}'
+            translated = self.client.post('/api/ai/translate', json={'text': 'Thanks'})
+            self.assertEqual(translated.json['body_translation'], '谢谢')
+            body = post.call_args.kwargs['json']
+            self.assertEqual(body['reasoning_effort'], 'none')
+            self.assertEqual(body['max_tokens'], 24000)
+            self.assertEqual(self.client.post(f'{endpoint}/test', json={'model': 'deepseek-chat'}).status_code, 200)
+            self.assertNotIn('reasoning_effort', post.call_args.kwargs['json'])
+            self.assertEqual(post.call_args.kwargs['json']['max_tokens'], 64)
 
     def test_hydrogen_legacy_settings_keep_reply_level_and_output_cap(self):
         legacy = {'thinking_level': 'xhigh', 'max_output_tokens': 8192}

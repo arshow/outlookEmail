@@ -133,6 +133,10 @@
         const openaiGeneration = s.openai_generation || {};
         openaiEffortPreferences = { ...openaiGeneration };
         document.getElementById('openaiMaxOutputTokens').value = openaiGeneration.max_output_tokens ?? 16384;
+        const deepseekGeneration = s.deepseek_generation || {};
+        document.getElementById('deepseekReasoningEffort').value = deepseekGeneration.reasoning_effort ?? 'high';
+        document.getElementById('deepseekTranslationEffort').value = deepseekGeneration.translation_reasoning_effort ?? 'low';
+        document.getElementById('deepseekMaxOutputTokens').value = deepseekGeneration.max_output_tokens ?? 16384;
         renderGenerationSettings();
         document.getElementById('geminiBaseUrl').value = s.gemini_base_url || '';
         document.getElementById('deepseekBaseUrl').value = s.deepseek_base_url || '';
@@ -222,13 +226,10 @@
     }
 
     function renderGenerationSettings() {
-        document.getElementById('geminiHydrogenGroup').hidden = !usesHydrogen();
         const group = document.getElementById('openaiGenerationGroup');
-        group.hidden = activeProvider !== 'openai';
-        if (group.hidden) return;
-
-        const input = document.getElementById('aiModel');
-        const model = (input.value.trim() || document.getElementById('aiProvider').selectedOptions[0].dataset.defaultModel)
+        const modelInput = activeProvider === 'openai' ? document.getElementById('aiModel').value : modelByProvider.get('openai');
+        const defaultModel = document.querySelector('#aiProvider option[value="openai"]').dataset.defaultModel;
+        const model = (modelInput?.trim() || defaultModel)
             .toLowerCase().replace(/-\d{4}-\d{2}-\d{2}$/, '');
         const modelEfforts = JSON.parse(group.dataset.modelEfforts);
         const levels = Object.hasOwn(modelEfforts, model) ? modelEfforts[model] : [];
@@ -247,7 +248,6 @@
     }
 
     function collectOpenaiGeneration() {
-        if (activeProvider !== 'openai') return {};
         const tokens = document.getElementById('openaiMaxOutputTokens').valueAsNumber;
         if (!Number.isInteger(tokens) || tokens < 1024 || tokens > 128000) {
             throw new Error('OpenAI 最大输出 Token 必须是 1024–128000 的整数');
@@ -260,13 +260,26 @@
         return { openai_generation: generation };
     }
 
+    function collectDeepseekGeneration() {
+        const tokens = document.getElementById('deepseekMaxOutputTokens').valueAsNumber;
+        if (!Number.isInteger(tokens) || tokens < 1024 || tokens > 393216) {
+            throw new Error('DeepSeek 最大输出 Token 必须是 1024–393216 的整数');
+        }
+        return {
+            deepseek_generation: {
+                reasoning_effort: document.getElementById('deepseekReasoningEffort').value,
+                translation_reasoning_effort: document.getElementById('deepseekTranslationEffort').value,
+                max_output_tokens: tokens,
+            },
+        };
+    }
+
     function renderGeminiProxyStatus() {
         const enabled = document.getElementById('geminiSocksEnabled').checked;
         document.getElementById('geminiSocksStatus').textContent = enabled ? '开启' : '关闭';
     }
 
     function collectHydrogenSettings() {
-        if (!usesHydrogen()) return {};
         const tokens = document.getElementById('geminiHydrogenTokens').valueAsNumber;
         if (!Number.isInteger(tokens) || tokens < 1024 || tokens > 65536) {
             throw new Error('Hydrogen 最大输出 Token 必须是 1024–65536 的整数');
@@ -307,6 +320,7 @@
             cloudflare_remark: document.getElementById('clefRemark').value.trim(),
             ...collectHydrogenSettings(),
             ...collectOpenaiGeneration(),
+            ...collectDeepseekGeneration(),
             ...extra,
         };
         const geminiKey = document.getElementById('geminiApiKey').value.trim();
@@ -423,9 +437,13 @@
     }
 
     async function testSettings() {
+        const overrides = collectCredentialOverrides();
+        if (usesHydrogen()) Object.assign(overrides, collectHydrogenSettings());
+        if (overrides.provider === 'openai') Object.assign(overrides, collectOpenaiGeneration());
+        if (overrides.provider === 'deepseek') Object.assign(overrides, collectDeepseekGeneration());
         const data = await api('/api/ai/settings/test', {
             method: 'POST',
-            body: JSON.stringify({ ...collectCredentialOverrides(), ...collectHydrogenSettings(), ...collectOpenaiGeneration() }),
+            body: JSON.stringify(overrides),
         });
         showToast(`连接成功：${data.provider} / ${data.model}`);
     }

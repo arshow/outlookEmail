@@ -33,6 +33,7 @@ from outlook_web.ai.settings import (
     public_ai_reply_settings,
     save_ai_reply_settings,
     OPENAI_MODEL_EFFORTS,
+    validate_deepseek_generation,
     validate_gemini_hydrogen,
     validate_openai_generation,
 )
@@ -269,6 +270,10 @@ def api_ai_settings_test():
         if 'openai_generation' in data:
             settings['openai_generation'] = validate_openai_generation(
                 data['openai_generation'], saved=settings['openai_generation'],
+            )
+        if 'deepseek_generation' in data:
+            settings['deepseek_generation'] = validate_deepseek_generation(
+                data['deepseek_generation'], saved=settings['deepseek_generation'],
             )
         result = test_provider_connection(settings, provider=provider or None)
         return jsonify(result)

@@ -59,6 +59,8 @@
                             <option value="gemini-2.0-flash"></option>
                             <option value="deepseek-chat"></option>
                             <option value="deepseek-reasoner"></option>
+                            <option value="deepseek-flash"></option>
+                            <option value="deepseek-v4-pro"></option>
                             <option value="{{ openai_default_model }}"></option>
                         </datalist>
                         <div class="model-list" id="aiModelList" hidden></div>
@@ -113,8 +115,9 @@
                                 </label>
                             </div>
                         </details>
-                        <fieldset class="ai-hydrogen" id="geminiHydrogenGroup" hidden>
+                        <fieldset class="ai-hydrogen" id="geminiHydrogenGroup">
                             <legend>Hydrogen 生成参数</legend>
+                            <p class="hint">选用 gemini-4-hydrogen 时生效。</p>
                             <div class="ai-hydrogen-grid">
                                 <label>
                                     智能回复思考等级
@@ -162,6 +165,37 @@
                             备注
                             <input type="text" id="deepseekRemark" name="deepseek-remark" placeholder="例如：备用 Key / deepseek-chat" autocomplete="off" data-1p-ignore data-lpignore="true" data-form-type="other">
                         </label>
+                        <fieldset class="ai-hydrogen" id="deepseekGenerationGroup">
+                            <legend>DeepSeek 生成参数</legend>
+                            <p class="hint">选用 DeepSeek Flash 或 V4 Pro 时生效。</p>
+                            <div class="ai-hydrogen-grid">
+                                <label>
+                                    智能回复思考等级
+                                    <select id="deepseekReasoningEffort">
+                                        <option value="default">由模型决定</option>
+                                        <option value="none">关闭思考</option>
+                                        <option value="low">low</option>
+                                        <option value="high" selected>high（默认）</option>
+                                        <option value="max">max</option>
+                                    </select>
+                                </label>
+                                <label>
+                                    AI 翻译思考等级
+                                    <select id="deepseekTranslationEffort">
+                                        <option value="default">由模型决定</option>
+                                        <option value="none">关闭思考</option>
+                                        <option value="low" selected>low（默认）</option>
+                                        <option value="high">high</option>
+                                        <option value="max">max</option>
+                                    </select>
+                                </label>
+                                <label>
+                                    最大输出 Token
+                                    <input type="number" id="deepseekMaxOutputTokens" min="1024" max="393216" step="1" value="16384">
+                                    <span class="hint">用于回复和翻译，包含思考与正文。</span>
+                                </label>
+                            </div>
+                        </fieldset>
                         <button class="btn ai-key-action" type="button" id="clearDeepseekKeyBtn">清空 DeepSeek Key</button>
                     </section>
                     <section class="ai-provider-card" aria-labelledby="ai-openai-heading">
@@ -182,7 +216,7 @@
                             备注
                             <input type="text" id="openaiRemark" name="openai-remark" placeholder="例如：主项目 Key / GPT-6 Luna" autocomplete="off" data-1p-ignore data-lpignore="true" data-form-type="other">
                         </label>
-                        <fieldset class="ai-hydrogen" id="openaiGenerationGroup" data-model-efforts='{{ openai_model_efforts | tojson }}' hidden>
+                        <fieldset class="ai-hydrogen" id="openaiGenerationGroup" data-model-efforts='{{ openai_model_efforts | tojson }}'>
                             <legend>OpenAI 生成参数</legend>
                             <div class="ai-hydrogen-grid">
                                 <label>

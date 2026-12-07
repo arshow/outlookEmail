@@ -97,7 +97,8 @@ def _translate_reply_zh(credentials: Dict[str, Any], reply_text: str) -> str:
         gemini_socks5=credentials.get('gemini_socks5'),
         gemini_hydrogen=_translation_hydrogen_settings(credentials),
         openai_generation=credentials.get('openai_generation'),
-        openai_translation=True,
+        deepseek_generation=credentials.get('deepseek_generation'),
+        translation=True,
         on_model_usage=credentials.get('on_model_usage'),
         thinking_budget=0,
     )
@@ -168,7 +169,8 @@ def translate_email_to_zh(
         gemini_socks5=credentials.get('gemini_socks5'),
         gemini_hydrogen=_translation_hydrogen_settings(credentials),
         openai_generation=credentials.get('openai_generation'),
-        openai_translation=True,
+        deepseek_generation=credentials.get('deepseek_generation'),
+        translation=True,
         on_model_usage=credentials.get('on_model_usage'),
         thinking_budget=0,
     )
@@ -260,6 +262,7 @@ def analyze_email(
         str(operator_instruction or '').strip(),
         *([credentials['gemini_hydrogen']] if 'gemini_hydrogen' in credentials else []),
         *([credentials['openai_generation']] if 'openai_generation' in credentials else []),
+        *([credentials['deepseek_generation']] if 'deepseek_generation' in credentials else []),
     )
 
     if not force_refresh:
@@ -316,6 +319,7 @@ def analyze_email(
             gemini_socks5=credentials.get('gemini_socks5'),
             gemini_hydrogen=credentials.get('gemini_hydrogen'),
             openai_generation=credentials.get('openai_generation'),
+            deepseek_generation=credentials.get('deepseek_generation'),
             on_model_usage=credentials.get('on_model_usage'),
         )
         parsed = parse_json_text(raw_text, f"{credentials['provider']} 返回了无效分析 JSON")
@@ -464,7 +468,8 @@ def refine_reply(
             gemini_socks5=credentials.get('gemini_socks5'),
             gemini_hydrogen=hydrogen,
             openai_generation=credentials.get('openai_generation'),
-            openai_translation=mode_name == 'translate',
+            deepseek_generation=credentials.get('deepseek_generation'),
+            translation=mode_name == 'translate',
             on_model_usage=credentials.get('on_model_usage'),
         )
         parsed = parse_json_text(raw_text, f"{credentials['provider']} 返回了无效改写 JSON")

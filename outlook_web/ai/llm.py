@@ -21,7 +21,9 @@ from outlook_web.ai.constants import (
 )
 from outlook_web.ai.settings import (
     DEFAULT_GEMINI_HYDROGEN,
+    DEFAULT_DEEPSEEK_GENERATION,
     DEFAULT_OPENAI_GENERATION,
+    DEEPSEEK_GENERATION_MODELS,
     normalize_openai_base_url,
     openai_model_efforts,
 )
@@ -244,6 +246,8 @@ def call_deepseek(
     max_output_tokens: int,
     base_url: str = '',
     timeout: int = 90,
+    generation: Optional[Dict[str, Any]] = None,
+    translation: bool = False,
     on_usage=None,
 ) -> str:
     if not api_key:
@@ -262,6 +266,15 @@ def call_deepseek(
         'response_format': {'type': 'json_object'},
         'stream': False,
     }
+    configured_generation = generation is not None and model_name.lower() in DEEPSEEK_GENERATION_MODELS
+    if configured_generation:
+        field = 'translation_reasoning_effort' if translation else 'reasoning_effort'
+        effort = generation.get(field, DEFAULT_DEEPSEEK_GENERATION[field])
+        body['max_tokens'] = generation.get('max_output_tokens', max_output_tokens)
+        if effort != 'default':
+            body['reasoning_effort'] = effort
+        if effort != 'none':
+            body.pop('temperature')
     headers = {
         'Content-Type': 'application/json',
         'Authorization': f'Bearer {api_key}',
@@ -292,6 +305,8 @@ def call_deepseek(
         finish_reason = str(first.get('finish_reason') or '')
         message = first.get('message') or {}
         text = str(message.get('content') or '').strip()
+    if configured_generation and finish_reason == 'length':
+        raise RuntimeError('DeepSeek 输出达到 Token 上限，请提高最大输出 Token 或降低思考等级')
     if not text:
         raise RuntimeError(f'DeepSeek 未返回内容（{finish_reason or "empty_choices"}）')
     return text
@@ -391,7 +406,8 @@ def call_structured_model(
     thinking_budget: Optional[int] = None,
     gemini_hydrogen: Optional[Dict[str, Any]] = None,
     openai_generation: Optional[Dict[str, Any]] = None,
-    openai_translation: bool = False,
+    deepseek_generation: Optional[Dict[str, Any]] = None,
+    translation: bool = False,
     on_model_usage=None,
 ) -> str:
     provider_name = str(provider or '').strip().lower()
@@ -403,7 +419,7 @@ def call_structured_model(
             max_output_tokens=max_output_tokens,
             base_url=openai_base_url,
             generation=openai_generation,
-            translation=openai_translation,
+            translation=translation,
             on_usage=on_model_usage,
         )
     if provider_name == PROVIDER_DEEPSEEK:
@@ -414,6 +430,8 @@ def call_structured_model(
             temperature=temperature,
             max_output_tokens=max_output_tokens,
             base_url=deepseek_base_url,
+            generation=deepseek_generation,
+            translation=translation,
             on_usage=on_model_usage,
         )
     if provider_name == PROVIDER_GEMINI:
@@ -649,6 +667,7 @@ def test_provider_connection(settings: Dict[str, Any], provider: Optional[str] =
             max_output_tokens=64,
             base_url=str(settings.get('deepseek_base_url') or ''),
             timeout=45,
+            generation=settings.get('deepseek_generation') or DEFAULT_DEEPSEEK_GENERATION,
             on_usage=settings.get('on_model_usage'),
         )
     elif provider_name == PROVIDER_OPENAI:

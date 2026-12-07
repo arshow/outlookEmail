@@ -26,6 +26,7 @@ from outlook_web.ai.constants import (
     SETTING_CLOUDFLARE_REMARK,
     SETTING_DEEPSEEK_API_KEY,
     SETTING_DEEPSEEK_BASE_URL,
+    SETTING_DEEPSEEK_GENERATION,
     SETTING_ENABLED,
     SETTING_GEMINI_API_KEY,
     SETTING_GEMINI_BASE_URL,
@@ -61,6 +62,12 @@ DEFAULT_OPENAI_GENERATION = {
     'translation_reasoning_effort': 'low',
     'max_output_tokens': 16384,
 }
+DEFAULT_DEEPSEEK_GENERATION = {
+    'reasoning_effort': 'high',
+    'translation_reasoning_effort': 'low',
+    'max_output_tokens': 16384,
+}
+DEEPSEEK_GENERATION_MODELS = ('deepseek-flash', 'deepseek-v4-flash', 'deepseek-v4-pro')
 _GPT6_EFFORTS = ('low', 'medium', 'high', 'xhigh', 'max')
 _GPT6_OPTIONAL_REASONING = ('none', *_GPT6_EFFORTS)
 _GPT5_EFFORTS = ('minimal', 'low', 'medium', 'high')
@@ -77,7 +84,7 @@ OPENAI_MODEL_EFFORTS = {
     'gpt-5-nano': _GPT5_EFFORTS,
     'gpt-5.4-mini': ('none', 'low', 'medium', 'high', 'xhigh'),
 }
-_OPENAI_EFFORT_FIELDS = ('reasoning_effort', 'translation_reasoning_effort')
+_EFFORT_FIELDS = ('reasoning_effort', 'translation_reasoning_effort')
 
 
 def openai_model_efforts(model: str) -> tuple:
@@ -85,28 +92,40 @@ def openai_model_efforts(model: str) -> tuple:
     return OPENAI_MODEL_EFFORTS.get(alias, ())
 
 
-def validate_openai_generation(value: Any, saved=None) -> Dict[str, Any]:
+def _validate_generation(value, saved, defaults, levels, limit, label):
     if not isinstance(value, dict):
-        raise ValueError('OpenAI 生成参数必须是对象')
-    generation = {**(saved or DEFAULT_OPENAI_GENERATION)}
-    for field in _OPENAI_EFFORT_FIELDS:
+        raise ValueError(f'{label} 生成参数必须是对象')
+    generation = {**(saved or defaults)}
+    for field in _EFFORT_FIELDS:
         if field in value:
             effort = value[field]
-            if effort not in (*_GPT6_OPTIONAL_REASONING, 'minimal', 'default'):
-                raise ValueError('OpenAI 思考等级无效')
+            if effort not in levels:
+                raise ValueError(f'{label} 思考等级无效')
             generation[field] = effort
     tokens = value.get('max_output_tokens', generation['max_output_tokens'])
-    if type(tokens) is not int or not 1024 <= tokens <= 128000:
-        raise ValueError('OpenAI 最大输出 Token 必须是 1024–128000 的整数')
+    if type(tokens) is not int or not 1024 <= tokens <= limit:
+        raise ValueError(f'{label} 最大输出 Token 必须是 1024–{limit} 的整数')
     generation['max_output_tokens'] = tokens
     return generation
 
 
-def _load_openai_generation(get_setting: Callable[[str, str], str]) -> Dict[str, Any]:
+def validate_openai_generation(value: Any, saved=None) -> Dict[str, Any]:
+    return _validate_generation(
+        value, saved, DEFAULT_OPENAI_GENERATION, (*_GPT6_OPTIONAL_REASONING, 'minimal', 'default'), 128000, 'OpenAI',
+    )
+
+
+def validate_deepseek_generation(value: Any, saved=None) -> Dict[str, Any]:
+    return _validate_generation(
+        value, saved, DEFAULT_DEEPSEEK_GENERATION, ('none', 'low', 'high', 'max', 'default'), 393216, 'DeepSeek',
+    )
+
+
+def _load_generation(get_setting, key, validate):
     try:
-        return validate_openai_generation(json.loads(get_setting(SETTING_OPENAI_GENERATION, '') or '{}'))
+        return validate(json.loads(get_setting(key, '') or '{}'))
     except ValueError:
-        return DEFAULT_OPENAI_GENERATION.copy()
+        return validate({})
 
 
 def validate_gemini_hydrogen(
@@ -284,7 +303,8 @@ def get_ai_reply_settings(
         'model': model,
         'gemini_base_url': str(get_setting(SETTING_GEMINI_BASE_URL, DEFAULT_GEMINI_BASE_URL) or DEFAULT_GEMINI_BASE_URL).strip(),
         'gemini_hydrogen': _load_gemini_hydrogen(get_setting),
-        'openai_generation': _load_openai_generation(get_setting),
+        'openai_generation': _load_generation(get_setting, SETTING_OPENAI_GENERATION, validate_openai_generation),
+        'deepseek_generation': _load_generation(get_setting, SETTING_DEEPSEEK_GENERATION, validate_deepseek_generation),
         'deepseek_base_url': str(get_setting(SETTING_DEEPSEEK_BASE_URL, DEFAULT_DEEPSEEK_BASE_URL) or DEFAULT_DEEPSEEK_BASE_URL).strip(),
         'openai_base_url': str(get_setting(SETTING_OPENAI_BASE_URL, OPENAI_API_BASE_URL) or OPENAI_API_BASE_URL).strip(),
         'openai_remark': str(get_setting(SETTING_OPENAI_REMARK, '') or ''),
@@ -351,6 +371,7 @@ def admin_ai_reply_settings(settings: Dict[str, Any]) -> Dict[str, Any]:
     payload['deepseek_api_key'] = str(settings.get('deepseek_api_key') or '')
     payload['openai_api_key'] = str(settings.get('openai_api_key') or '')
     payload['openai_generation'] = settings.get('openai_generation') or DEFAULT_OPENAI_GENERATION.copy()
+    payload['deepseek_generation'] = settings.get('deepseek_generation') or DEFAULT_DEEPSEEK_GENERATION.copy()
     payload['gemini_remark'] = str(settings.get('gemini_remark') or '')
     payload['deepseek_remark'] = str(settings.get('deepseek_remark') or '')
     payload['openai_base_url'] = settings.get('openai_base_url') or OPENAI_API_BASE_URL
@@ -389,6 +410,10 @@ def resolve_runtime_credentials(settings: Dict[str, Any], provider: Optional[str
         credentials['openai_generation'] = {
             **DEFAULT_OPENAI_GENERATION, **(settings.get('openai_generation') or {}),
         }
+    if provider_name == PROVIDER_DEEPSEEK and model.lower() in DEEPSEEK_GENERATION_MODELS:
+        credentials['deepseek_generation'] = {
+            **DEFAULT_DEEPSEEK_GENERATION, **(settings.get('deepseek_generation') or {}),
+        }
     if provider_name == PROVIDER_GEMINI and model.lower() == GEMINI_HYDROGEN_MODEL:
         credentials['gemini_hydrogen'] = {
             **DEFAULT_GEMINI_HYDROGEN,
@@ -410,7 +435,14 @@ def save_ai_reply_settings(
     openai_generation = None
     if 'openai_generation' in data:
         openai_generation = validate_openai_generation(
-            data['openai_generation'], saved=_load_openai_generation(get_setting),
+            data['openai_generation'],
+            saved=_load_generation(get_setting, SETTING_OPENAI_GENERATION, validate_openai_generation),
+        )
+    deepseek_generation = None
+    if 'deepseek_generation' in data:
+        deepseek_generation = validate_deepseek_generation(
+            data['deepseek_generation'],
+            saved=_load_generation(get_setting, SETTING_DEEPSEEK_GENERATION, validate_deepseek_generation),
         )
     hydrogen = None
     if 'gemini_hydrogen' in data:
@@ -452,6 +484,8 @@ def save_ai_reply_settings(
         updated.append(SETTING_GEMINI_HYDROGEN)
     if openai_generation is not None and set_setting(SETTING_OPENAI_GENERATION, json.dumps(openai_generation)):
         updated.append(SETTING_OPENAI_GENERATION)
+    if deepseek_generation is not None and set_setting(SETTING_DEEPSEEK_GENERATION, json.dumps(deepseek_generation)):
+        updated.append(SETTING_DEEPSEEK_GENERATION)
 
     if 'deepseek_base_url' in data:
         if set_setting(SETTING_DEEPSEEK_BASE_URL, str(data.get('deepseek_base_url') or '').strip()):
