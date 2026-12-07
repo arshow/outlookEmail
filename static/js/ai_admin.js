@@ -65,10 +65,10 @@
         const estimate = priced.length ? formatCost(total) : '—';
         document.getElementById('billingSummary').textContent = rows.length
             ? `已估算费用 ${estimate} · 无报价调用 ${unpriced.toLocaleString('zh-CN')} 次`
-            : '近 30 天暂无 OpenAI 调用用量。';
+            : '近 30 天暂无 AI 调用用量。';
         for (const row of rows) {
             const fields = [
-                row.model, row.requests, row.input_tokens, row.cached_tokens,
+                row.provider, row.model, row.requests, row.input_tokens, row.cached_tokens,
                 row.cache_write_tokens, row.output_tokens,
                 row.estimated_cost_nanousd === null ? '—' : formatCost(row.estimated_cost_nanousd),
                 row.unpriced_requests,
@@ -78,6 +78,27 @@
                 tr.insertCell().textContent = typeof value === 'number' ? value.toLocaleString('zh-CN') : value;
             }
         }
+        const saved = document.getElementById('savedBillingRates');
+        saved.replaceChildren();
+        for (const rate of data.rates || []) {
+            const button = document.createElement('button');
+            button.type = 'button';
+            button.className = 'btn';
+            button.textContent = `${rate.provider} / ${rate.model}`;
+            button.addEventListener('click', () => {
+                const form = document.getElementById('billingRatesForm');
+                for (const [key, value] of Object.entries(rate)) form.elements.namedItem(key).value = value;
+            });
+            saved.appendChild(button);
+        }
+    }
+
+    async function saveBillingRates(event) {
+        event.preventDefault();
+        const payload = Object.fromEntries(new FormData(event.currentTarget));
+        await api('/api/ai/billing/rates', { method: 'PUT', body: JSON.stringify(payload) });
+        showToast('费率已保存');
+        await loadBilling();
     }
 
     function splitCsv(value) {
@@ -96,7 +117,9 @@
         document.getElementById('aiModel').value = s.model || '';
         activeProvider = document.getElementById('aiProvider').value;
         modelByProvider.set(activeProvider, s.model || '');
-        document.getElementById('openaiApiKey').value = '';
+        document.getElementById('openaiApiKey').value = s.openai_api_key || '';
+        document.getElementById('openaiBaseUrl').value = s.openai_base_url || '';
+        document.getElementById('openaiRemark').value = s.openai_remark || '';
         document.getElementById('openaiKeyHint').textContent = s.openai_api_key_configured ? '已配置' : '未配置';
         document.getElementById('geminiHydrogenThinking').value = s.gemini_hydrogen.thinking_level;
         document.getElementById('geminiHydrogenTranslationThinking').value =
@@ -222,10 +245,12 @@
             model: document.getElementById('aiModel').value.trim(),
             gemini_base_url: document.getElementById('geminiBaseUrl').value.trim(),
             deepseek_base_url: document.getElementById('deepseekBaseUrl').value.trim(),
+            openai_base_url: document.getElementById('openaiBaseUrl').value.trim(),
             system_persona: document.getElementById('systemPersona').value,
             quick_instructions: collectQuickInstructions(),
             gemini_remark: document.getElementById('geminiRemark').value.trim(),
             deepseek_remark: document.getElementById('deepseekRemark').value.trim(),
+            openai_remark: document.getElementById('openaiRemark').value.trim(),
             gemini_socks5: {
                 enabled: document.getElementById('geminiSocksEnabled').checked,
                 hostname: document.getElementById('geminiSocksHost').value.trim(),
@@ -259,6 +284,7 @@
             model: document.getElementById('aiModel').value.trim(),
             gemini_base_url: document.getElementById('geminiBaseUrl').value.trim(),
             deepseek_base_url: document.getElementById('deepseekBaseUrl').value.trim(),
+            openai_base_url: document.getElementById('openaiBaseUrl').value.trim(),
             gemini_socks5: {
                 enabled: document.getElementById('geminiSocksEnabled').checked,
                 hostname: document.getElementById('geminiSocksHost').value.trim(),
@@ -531,6 +557,9 @@
         });
         document.getElementById('reloadBillingBtn').addEventListener('click', () => {
             loadBilling().catch(err => showToast(err.message, true));
+        });
+        document.getElementById('billingRatesForm').addEventListener('submit', (event) => {
+            saveBillingRates(event).catch(err => showToast(err.message, true));
         });
         document.getElementById('addQuickInstructionBtn').addEventListener('click', () => {
             appendQuickInstructionRow('');

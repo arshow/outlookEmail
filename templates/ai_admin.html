@@ -171,7 +171,16 @@
                         </div>
                         <label>
                             API Key
-                            <input type="password" id="openaiApiKey" name="openai-api-key" placeholder="留空保留已保存的 Key" autocomplete="new-password" data-1p-ignore data-lpignore="true" data-form-type="other">
+                            <input type="text" id="openaiApiKey" name="openai-api-key" placeholder="留空保留已保存的 Key" autocomplete="off" data-1p-ignore data-lpignore="true" data-form-type="other">
+                        </label>
+                        <label>
+                            Base URL
+                            <input type="url" id="openaiBaseUrl" name="openai-base-url" placeholder="https://api.openai.com/v1" autocomplete="off" data-1p-ignore data-lpignore="true" data-form-type="other">
+                            <span class="hint">留空使用官方地址。自定义网关需支持 Responses API。</span>
+                        </label>
+                        <label>
+                            备注
+                            <input type="text" id="openaiRemark" name="openai-remark" placeholder="例如：主项目 Key / GPT-6 Luna" autocomplete="off" data-1p-ignore data-lpignore="true" data-form-type="other">
                         </label>
                         <button class="btn ai-key-action" type="button" id="clearOpenaiKeyBtn">清空 OpenAI Key</button>
                     </section>
@@ -339,15 +348,16 @@
         </section>
         <section class="ai-panel" id="panel-billing">
             <div class="ai-settings-heading">
-                <h2>近 30 天 OpenAI 用量与费用</h2>
+                <h2>近 30 天 AI 用量与费用</h2>
                 <button class="btn" type="button" id="reloadBillingBtn">刷新用量</button>
             </div>
-            <p class="hint">按本项目收到的 API 用量估算美元费用。目前按 GPT-6 Luna 标准文本费率估算，其他模型或服务档位仅记录用量。OpenAI 账单以平台为准。</p>
+            <p class="hint">按 API 返回的 Token 估算美元费用。Gemini 使用标准付费文本费率，DeepSeek 使用峰时费率估算。实际费用以各平台账单为准。</p>
             <p id="billingSummary" role="status"></p>
             <div style="overflow:auto;">
                 <table class="table">
                     <thead>
                         <tr>
+                            <th>提供商</th>
                             <th>模型</th>
                             <th>调用数</th>
                             <th>输入 Token</th>
@@ -361,6 +371,28 @@
                     <tbody id="billingTableBody"></tbody>
                 </table>
             </div>
+            <section class="ai-section" aria-labelledby="billingRatesTitle">
+                <h3 id="billingRatesTitle">自定义模型费率</h3>
+                <p class="hint">单位为美元 / 百万 Token。适用于自定义端点和未内置费率的模型。保存后会补算该模型尚未报价的记录。</p>
+                <form id="billingRatesForm">
+                    <div class="ai-grid">
+                        <label>提供商
+                            <select name="provider">
+                                <option value="openai">OpenAI</option>
+                                <option value="gemini">Gemini</option>
+                                <option value="deepseek">DeepSeek</option>
+                            </select>
+                        </label>
+                        <label>模型 ID<input name="model" required maxlength="200"></label>
+                        <label>未命中缓存的输入<input name="input_rate" type="number" min="0" max="100000" step="0.000001" required></label>
+                        <label>缓存读取<input name="cached_rate" type="number" min="0" max="100000" step="0.000001" required></label>
+                        <label>缓存写入<input name="cache_write_rate" type="number" min="0" max="100000" step="0.000001" required></label>
+                        <label>输出<input name="output_rate" type="number" min="0" max="100000" step="0.000001" required></label>
+                    </div>
+                    <div class="btn-row"><button class="btn" type="submit">保存费率</button></div>
+                </form>
+                <div id="savedBillingRates"></div>
+            </section>
         </section>
     </div>
 

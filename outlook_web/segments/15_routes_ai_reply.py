@@ -5,7 +5,7 @@ import sqlite3
 from concurrent.futures import ThreadPoolExecutor
 from typing import Any, Dict, List, Optional
 
-from outlook_web.ai.billing import record_openai_usage, summarize_openai_usage
+from outlook_web.ai.billing import list_model_rates, record_model_usage, save_model_rates, summarize_model_usage
 from outlook_web.ai.constants import CONTEXT_SCOPE_CURRENT, CONTEXT_SCOPES, DEFAULT_OPENAI_MODEL, PROVIDERS
 from outlook_web.ai.db import (
     bump_knowledge_revision,
@@ -93,22 +93,37 @@ def _load_ai_settings() -> Dict[str, Any]:
         get_setting=get_setting,
         get_setting_decrypted=get_setting_decrypted,
     )
-    settings['on_openai_usage'] = _record_ai_openai_usage
+    settings['on_model_usage'] = _record_ai_model_usage
     return settings
 
 
-def _record_ai_openai_usage(response: Dict[str, Any]) -> None:
+def _record_ai_model_usage(provider: str, model: str, response: Dict[str, Any], official: bool) -> None:
     try:
-        record_openai_usage(get_db(), response)
+        record_model_usage(get_db(), provider, model, response, official)
     except sqlite3.Error:
-        app.logger.exception('Failed to record OpenAI API usage')
+        app.logger.exception('Failed to record AI model usage')
 
 
 @app.route('/api/ai/billing', methods=['GET'])
 @login_required
 def api_ai_billing():
     _ensure_ai_tables()
-    return jsonify({'success': True, 'models': summarize_openai_usage(get_db())})
+    db = get_db()
+    return jsonify({'success': True, 'models': summarize_model_usage(db), 'rates': list_model_rates(db)})
+
+
+@app.route('/api/ai/billing/rates', methods=['PUT'])
+@login_required
+def api_ai_billing_save_rates():
+    data = request.get_json(silent=True)
+    if not isinstance(data, dict):
+        return jsonify({'success': False, 'error': '无效的费率设置'}), 400
+    _ensure_ai_tables()
+    try:
+        save_model_rates(get_db(), data)
+    except ValueError as exc:
+        return jsonify({'success': False, 'error': str(exc)}), 400
+    return jsonify({'success': True})
 
 
 def _json_list_field(value: Any) -> str:
@@ -188,6 +203,8 @@ def _apply_ai_settings_overrides(settings: Dict[str, Any], data: Dict[str, Any])
         settings['gemini_base_url'] = str(data.get('gemini_base_url') or '').strip()
     if data.get('deepseek_base_url') is not None:
         settings['deepseek_base_url'] = str(data.get('deepseek_base_url') or '').strip()
+    if 'openai_base_url' in data:
+        settings['openai_base_url'] = str(data.get('openai_base_url') or '').strip()
     if isinstance(data.get('gemini_socks5'), dict):
         socks = parse_socks5(data.get('gemini_socks5'))
         current = settings.get('gemini_socks5_full') or {}
@@ -209,7 +226,7 @@ def _apply_ai_settings_overrides(settings: Dict[str, Any], data: Dict[str, Any])
 def api_ai_settings_get():
     _ensure_ai_tables()
     settings = admin_ai_reply_settings(_load_ai_settings())
-    return jsonify({'success': True, 'settings': settings})
+    return jsonify({'success': True, 'settings': settings}), 200, {'Cache-Control': 'no-store'}
 
 
 @app.route('/api/ai/settings', methods=['PUT'])
@@ -227,7 +244,7 @@ def api_ai_settings_put():
         )
     except ValueError as exc:
         return jsonify({'success': False, 'error': str(exc)}), 400
-    return jsonify({'success': True, 'settings': admin_ai_reply_settings(settings)})
+    return jsonify({'success': True, 'settings': admin_ai_reply_settings(settings)}), 200, {'Cache-Control': 'no-store'}
 
 
 @app.route('/api/ai/settings/test', methods=['POST'])

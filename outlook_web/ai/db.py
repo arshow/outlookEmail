@@ -117,8 +117,30 @@ def ensure_ai_schema(conn) -> None:
         )
     ''')
     cursor.execute('''
-        CREATE INDEX IF NOT EXISTS idx_ai_openai_usage_created
-        ON ai_openai_usage(created_at)
+        CREATE TABLE IF NOT EXISTS ai_model_usage (
+            provider TEXT NOT NULL,
+            response_id TEXT NOT NULL,
+            model TEXT NOT NULL,
+            input_tokens INTEGER NOT NULL,
+            cached_tokens INTEGER NOT NULL,
+            cache_write_tokens INTEGER NOT NULL,
+            output_tokens INTEGER NOT NULL,
+            estimated_cost_nanousd INTEGER,
+            created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+            PRIMARY KEY (provider, response_id)
+        )
+    ''')
+    cursor.execute('CREATE INDEX IF NOT EXISTS idx_ai_model_usage_created ON ai_model_usage(created_at)')
+    cursor.execute('''
+        CREATE TABLE IF NOT EXISTS ai_model_prices (
+            provider TEXT NOT NULL,
+            model TEXT NOT NULL,
+            input_rate INTEGER NOT NULL,
+            cached_rate INTEGER NOT NULL,
+            cache_write_rate INTEGER NOT NULL,
+            output_rate INTEGER NOT NULL,
+            PRIMARY KEY (provider, model)
+        )
     ''')
     cursor.execute('''
         CREATE INDEX IF NOT EXISTS idx_ai_knowledge_enabled

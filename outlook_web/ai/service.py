@@ -93,9 +93,10 @@ def _translate_reply_zh(credentials: Dict[str, Any], reply_text: str) -> str:
         },
         gemini_base_url=credentials['gemini_base_url'],
         deepseek_base_url=credentials['deepseek_base_url'],
+        openai_base_url=credentials.get('openai_base_url', ''),
         gemini_socks5=credentials.get('gemini_socks5'),
         gemini_hydrogen=_translation_hydrogen_settings(credentials),
-        on_openai_usage=credentials.get('on_openai_usage'),
+        on_model_usage=credentials.get('on_model_usage'),
         thinking_budget=0,
     )
     parsed = _coerce_translation_payload(text, credentials['provider'])
@@ -161,9 +162,10 @@ def translate_email_to_zh(
         },
         gemini_base_url=credentials['gemini_base_url'],
         deepseek_base_url=credentials['deepseek_base_url'],
+        openai_base_url=credentials.get('openai_base_url', ''),
         gemini_socks5=credentials.get('gemini_socks5'),
         gemini_hydrogen=_translation_hydrogen_settings(credentials),
-        on_openai_usage=credentials.get('on_openai_usage'),
+        on_model_usage=credentials.get('on_model_usage'),
         thinking_budget=0,
     )
     parsed = _coerce_translation_payload(raw_text, credentials['provider'])
@@ -305,9 +307,10 @@ def analyze_email(
             response_schema=ANALYSIS_JSON_SCHEMA,
             gemini_base_url=credentials['gemini_base_url'],
             deepseek_base_url=credentials['deepseek_base_url'],
+            openai_base_url=credentials.get('openai_base_url', ''),
             gemini_socks5=credentials.get('gemini_socks5'),
             gemini_hydrogen=credentials.get('gemini_hydrogen'),
-            on_openai_usage=credentials.get('on_openai_usage'),
+            on_model_usage=credentials.get('on_model_usage'),
         )
         parsed = parse_json_text(raw_text, f"{credentials['provider']} 返回了无效分析 JSON")
         analysis = normalize_analysis(parsed)
@@ -451,9 +454,10 @@ def refine_reply(
             response_schema=REFINED_REPLY_SCHEMA,
             gemini_base_url=credentials['gemini_base_url'],
             deepseek_base_url=credentials['deepseek_base_url'],
+            openai_base_url=credentials.get('openai_base_url', ''),
             gemini_socks5=credentials.get('gemini_socks5'),
             gemini_hydrogen=hydrogen,
-            on_openai_usage=credentials.get('on_openai_usage'),
+            on_model_usage=credentials.get('on_model_usage'),
         )
         parsed = parse_json_text(raw_text, f"{credentials['provider']} 返回了无效改写 JSON")
         result = normalize_refined_reply(parsed, fallback_language=language)

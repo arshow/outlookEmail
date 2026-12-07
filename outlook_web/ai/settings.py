@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 from typing import Any, Callable, Dict, Optional
+from urllib.parse import urlsplit
 
 from outlook_web.ai.constants import (
     DEFAULT_CLEF_MODEL,
@@ -12,6 +13,7 @@ from outlook_web.ai.constants import (
     DEFAULT_GEMINI_BASE_URL,
     DEFAULT_PROVIDER,
     GEMINI_HYDROGEN_MODEL,
+    OPENAI_API_BASE_URL,
     PROVIDER_DEEPSEEK,
     PROVIDER_GEMINI,
     PROVIDER_OPENAI,
@@ -31,6 +33,8 @@ from outlook_web.ai.constants import (
     SETTING_GEMINI_SOCKS5,
     SETTING_MODEL,
     SETTING_OPENAI_API_KEY,
+    SETTING_OPENAI_BASE_URL,
+    SETTING_OPENAI_REMARK,
     SETTING_PROVIDER,
     SETTING_DEEPSEEK_REMARK,
     SETTING_QUICK_INSTRUCTIONS,
@@ -170,6 +174,25 @@ def is_auto_precheck_enabled(get_setting: Callable[[str, str], str]) -> bool:
     return _truthy(get_setting(SETTING_AUTO_PRECHECK_ENABLED, 'true'))
 
 
+def normalize_openai_base_url(value: Any) -> str:
+    url = str(value or '').strip().rstrip('/')
+    if not url:
+        return OPENAI_API_BASE_URL
+    try:
+        parsed = urlsplit(url)
+        port = parsed.port
+    except ValueError as exc:
+        raise ValueError('OpenAI Base URL 格式无效') from exc
+    if (
+        parsed.scheme not in ('http', 'https') or not parsed.hostname
+        or parsed.username is not None or parsed.password is not None
+        or '?' in url or '#' in url or '\\' in url or any(char.isspace() for char in url)
+        or port == 0
+    ):
+        raise ValueError('OpenAI Base URL 必须是 HTTP 或 HTTPS API 地址，不含账号、查询参数或片段')
+    return url if parsed.path else f'{url}/v1'
+
+
 def get_ai_reply_settings(
     *,
     get_setting: Callable[[str, str], str],
@@ -208,6 +231,8 @@ def get_ai_reply_settings(
         'gemini_base_url': str(get_setting(SETTING_GEMINI_BASE_URL, DEFAULT_GEMINI_BASE_URL) or DEFAULT_GEMINI_BASE_URL).strip(),
         'gemini_hydrogen': _load_gemini_hydrogen(get_setting),
         'deepseek_base_url': str(get_setting(SETTING_DEEPSEEK_BASE_URL, DEFAULT_DEEPSEEK_BASE_URL) or DEFAULT_DEEPSEEK_BASE_URL).strip(),
+        'openai_base_url': str(get_setting(SETTING_OPENAI_BASE_URL, OPENAI_API_BASE_URL) or OPENAI_API_BASE_URL).strip(),
+        'openai_remark': str(get_setting(SETTING_OPENAI_REMARK, '') or ''),
         'system_persona': str(get_setting(SETTING_SYSTEM_PERSONA, '') or ''),
         'quick_instructions': normalize_quick_instructions(get_setting(SETTING_QUICK_INSTRUCTIONS, '')),
         'gemini_api_key_configured': bool(gemini_key),
@@ -269,8 +294,11 @@ def admin_ai_reply_settings(settings: Dict[str, Any]) -> Dict[str, Any]:
     payload['gemini_api_key'] = str(settings.get('gemini_api_key') or '')
     payload['gemini_hydrogen'] = settings.get('gemini_hydrogen') or DEFAULT_GEMINI_HYDROGEN.copy()
     payload['deepseek_api_key'] = str(settings.get('deepseek_api_key') or '')
+    payload['openai_api_key'] = str(settings.get('openai_api_key') or '')
     payload['gemini_remark'] = str(settings.get('gemini_remark') or '')
     payload['deepseek_remark'] = str(settings.get('deepseek_remark') or '')
+    payload['openai_base_url'] = settings.get('openai_base_url') or OPENAI_API_BASE_URL
+    payload['openai_remark'] = str(settings.get('openai_remark') or '')
     payload['cloudflare_api_token'] = str(settings.get('cloudflare_api_token') or '')
     payload['cloudflare_remark'] = str(settings.get('cloudflare_remark') or '')
     return payload
@@ -296,11 +324,11 @@ def resolve_runtime_credentials(settings: Dict[str, Any], provider: Optional[str
         'api_key': api_key,
         'gemini_base_url': settings.get('gemini_base_url') or DEFAULT_GEMINI_BASE_URL,
         'deepseek_base_url': settings.get('deepseek_base_url') or DEFAULT_DEEPSEEK_BASE_URL,
+        'openai_base_url': settings.get('openai_base_url') or OPENAI_API_BASE_URL,
         'gemini_socks5': settings.get('gemini_socks5_full') or parse_socks5(settings.get('gemini_socks5')),
         'system_persona': settings.get('system_persona') or '',
     }
-    if provider_name == PROVIDER_OPENAI:
-        credentials['on_openai_usage'] = settings.get('on_openai_usage')
+    credentials['on_model_usage'] = settings.get('on_model_usage')
     if provider_name == PROVIDER_GEMINI and model.lower() == GEMINI_HYDROGEN_MODEL:
         credentials['gemini_hydrogen'] = {
             **DEFAULT_GEMINI_HYDROGEN,
@@ -318,6 +346,7 @@ def save_ai_reply_settings(
     set_setting_encrypted: Callable[[str, str], bool],
 ) -> Dict[str, Any]:
     updated = []
+    openai_base_url = normalize_openai_base_url(data['openai_base_url']) if 'openai_base_url' in data else None
     hydrogen = None
     if 'gemini_hydrogen' in data:
         hydrogen = validate_gemini_hydrogen(
@@ -360,6 +389,11 @@ def save_ai_reply_settings(
     if 'deepseek_base_url' in data:
         if set_setting(SETTING_DEEPSEEK_BASE_URL, str(data.get('deepseek_base_url') or '').strip()):
             updated.append(SETTING_DEEPSEEK_BASE_URL)
+
+    if openai_base_url is not None and set_setting(SETTING_OPENAI_BASE_URL, openai_base_url):
+        updated.append(SETTING_OPENAI_BASE_URL)
+    if 'openai_remark' in data and set_setting(SETTING_OPENAI_REMARK, str(data['openai_remark'] or '').strip()):
+        updated.append(SETTING_OPENAI_REMARK)
 
     if 'system_persona' in data:
         if set_setting(SETTING_SYSTEM_PERSONA, str(data.get('system_persona') or '')):

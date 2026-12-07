@@ -30,6 +30,8 @@ class AiReplyTestCase(unittest.TestCase):
             db.execute('DELETE FROM ai_drafts')
             db.execute('DELETE FROM ai_analysis_runs')
             db.execute('DELETE FROM ai_openai_usage')
+            db.execute('DELETE FROM ai_model_usage')
+            db.execute('DELETE FROM ai_model_prices')
             db.execute('DELETE FROM ai_knowledge_entries')
             db.execute('DELETE FROM ai_rule_versions')
             db.execute('DELETE FROM retained_normal_mail_messages')
@@ -45,6 +47,8 @@ class AiReplyTestCase(unittest.TestCase):
                 'ai_reply_gemini_api_key',
                 'ai_reply_deepseek_api_key',
                 'ai_reply_openai_api_key',
+                'ai_reply_openai_base_url',
+                'ai_reply_openai_remark',
                 'ai_reply_gemini_remark',
                 'ai_reply_deepseek_remark',
                 'ai_reply_gemini_base_url',
@@ -75,7 +79,54 @@ class AiReplyTestCase(unittest.TestCase):
         self.assertIn(b'clef-flash', response.data)
         self.assertIn(b'testClefBtn', response.data)
         self.assertIn(b'gemini-4-hydrogen', response.data)
-        self.assertIn(b'openaiApiKey', response.data)
+        self.assertIn(b'type="text" id="openaiApiKey"', response.data)
+        self.assertIn(b'openaiBaseUrl', response.data)
+        self.assertIn(b'openaiRemark', response.data)
+
+    def test_openai_endpoint_and_remark_are_saved_and_used(self):
+        endpoint = '/api/ai/settings'
+        response = self.client.put(endpoint, json={
+            'enabled': True, 'provider': 'openai', 'openai_api_key': 'gateway-key',
+            'openai_base_url': 'https://gateway.example.test/team/v1/',
+            'openai_remark': ' Team workspace ',
+        })
+        self.assertEqual(response.status_code, 200)
+        configured = self.client.get(endpoint).json['settings']
+        self.assertEqual(configured['openai_base_url'], 'https://gateway.example.test/team/v1')
+        self.assertEqual(configured['openai_remark'], 'Team workspace')
+
+        response = Mock(status_code=200)
+        response.json.return_value = {'data': [{'id': 'gpt-6-luna'}]}
+        with patch('outlook_web.ai.llm.requests.get', return_value=response) as get:
+            self.assertEqual(self.client.post(f'{endpoint}/models', json={}).status_code, 200)
+        self.assertEqual(get.call_args.args[0], 'https://gateway.example.test/team/v1/models')
+
+        response.json.return_value = {
+            'id': 'gateway-response', 'model': 'gpt-6-luna', 'status': 'completed',
+            'usage': {'input_tokens': 100, 'output_tokens': 50},
+            'output': [{'type': 'message', 'content': [
+                {'type': 'output_text', 'text': '{"ok":true,"provider":"openai"}'}
+            ]}],
+        }
+        with patch('outlook_web.ai.llm.requests.post', return_value=response) as post:
+            self.assertEqual(self.client.post(f'{endpoint}/test', json={
+                'openai_base_url': 'https://preview.example.test',
+            }).status_code, 200)
+        self.assertEqual(post.call_args.args[0], 'https://preview.example.test/v1/responses')
+        self.assertFalse(post.call_args.kwargs['allow_redirects'])
+        self.assertEqual(self.client.get(endpoint).json['settings']['openai_base_url'],
+                         'https://gateway.example.test/team/v1')
+        self.assertIsNone(self.client.get('/api/ai/billing').json['models'][0]['estimated_cost_nanousd'])
+
+        response.json.return_value['output'][0]['content'][0]['text'] = '{"subjectZh":"主题","bodyZh":"正文"}'
+        with patch('outlook_web.ai.llm.requests.post', return_value=response) as post:
+            self.assertEqual(self.client.post('/api/ai/translate', json={'text': 'Hello'}).status_code, 200)
+        self.assertEqual(post.call_args.args[0], 'https://gateway.example.test/team/v1/responses')
+
+        invalid = self.client.put(endpoint, json={'openai_base_url': 'https://gateway.test/v1?key=value'})
+        self.assertEqual(invalid.status_code, 400)
+        reset = self.client.put(endpoint, json={'openai_base_url': ''})
+        self.assertEqual(reset.json['settings']['openai_base_url'], 'https://api.openai.com/v1')
 
     def test_openai_settings_models_and_reply_use_responses_api(self):
         from outlook_web.ai.constants import ANALYSIS_JSON_EXAMPLE, SETTING_OPENAI_API_KEY
@@ -88,7 +139,11 @@ class AiReplyTestCase(unittest.TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response.json['settings']['model'], 'gpt-6-luna')
         self.assertTrue(response.json['settings']['openai_api_key_configured'])
-        self.assertNotIn(b'test-openai-key', self.client.get(endpoint).data)
+        loaded = self.client.get(endpoint)
+        self.assertEqual(loaded.json['settings']['openai_api_key'], 'test-openai-key')
+        self.assertIn('no-store', loaded.headers['Cache-Control'])
+        self.assertNotIn(b'test-openai-key', self.client.get('/api/ai/status').data)
+        self.assertNotIn(b'test-openai-key', self.app.test_client().get(endpoint).data)
         self.assertTrue(self.client.get('/api/ai/status').json['ready'])
         with self.app.app_context():
             self.assertNotEqual(web_outlook_app.get_setting(SETTING_OPENAI_API_KEY), 'test-openai-key')
@@ -142,12 +197,13 @@ class AiReplyTestCase(unittest.TestCase):
             self.assertEqual(body['model'], 'gpt-6-luna')
         billing = self.client.get('/api/ai/billing').json['models']
         self.assertEqual(billing, [{
-            'model': 'gpt-6-luna', 'requests': 1, 'input_tokens': 1000,
+            'provider': 'openai', 'model': 'gpt-6-luna', 'requests': 1, 'input_tokens': 1000,
             'cached_tokens': 200, 'cache_write_tokens': 100, 'output_tokens': 100,
             'estimated_cost_nanousd': 134_500, 'unpriced_requests': 0,
         }])
         cleared = self.client.put(endpoint, json={'clear_openai_api_key': True})
         self.assertFalse(cleared.json['settings']['openai_api_key_configured'])
+        self.assertEqual(cleared.json['settings']['openai_api_key'], '')
         self.assertFalse(self.client.get('/api/ai/status').json['ready'])
 
     def test_openai_billing_counts_incomplete_and_unpriced_responses(self):
@@ -167,6 +223,60 @@ class AiReplyTestCase(unittest.TestCase):
         self.assertEqual(rows['gpt-6-luna']['estimated_cost_nanousd'], 54_750_000)
         self.assertIsNone(rows['other-model']['estimated_cost_nanousd'])
         self.assertEqual(rows['other-model']['unpriced_requests'], 1)
+
+    def test_other_providers_and_models_record_usage_and_fill_unpriced_calls(self):
+        variants = [
+            ('gemini', 'gemini-2.5-flash', {
+                'responseId': 'google-usage-1', 'modelVersion': 'gemini-2.5-flash',
+                'usageMetadata': {'promptTokenCount': 1000, 'cachedContentTokenCount': 200,
+                                  'candidatesTokenCount': 50, 'thoughtsTokenCount': 50},
+                'candidates': [{'content': {'parts': [{'text': '{}'}]}}],
+            }),
+            ('deepseek', 'deepseek-flash', {
+                'id': 'deepseek-usage-1', 'model': 'DeepSeek-V4.1-Flash-1017',
+                'usage': {'prompt_tokens': 1000, 'prompt_cache_hit_tokens': 200, 'completion_tokens': 100},
+                'choices': [{'message': {'content': '{}'}}],
+            }),
+            ('openai', 'gpt-5-mini', {
+                'id': 'openai-mini-usage-1', 'model': 'gpt-5-mini-2025-08-07', 'status': 'completed',
+                'usage': {'input_tokens': 1000, 'input_tokens_details': {'cached_tokens': 200},
+                          'output_tokens': 100},
+                'output': [{'type': 'message', 'content': [
+                    {'type': 'output_text', 'text': '{"ok":true,"provider":"openai"}'}
+                ]}],
+            }),
+        ]
+        for provider, model, payload in variants:
+            with self.subTest(provider=provider):
+                response = Mock(status_code=200)
+                response.json.return_value = payload
+                with patch('outlook_web.ai.llm.requests.post', return_value=response):
+                    result = self.client.post('/api/ai/settings/test', json={
+                        'provider': provider, 'model': model, f'{provider}_api_key': 'test-key',
+                    })
+                self.assertEqual(result.status_code, 200)
+        rows = {row['provider']: row for row in self.client.get('/api/ai/billing').json['models']}
+        self.assertEqual(rows['gemini']['output_tokens'], 100)
+        self.assertEqual(rows['gemini']['estimated_cost_nanousd'], 496_000)
+        self.assertEqual(rows['deepseek']['estimated_cost_nanousd'], 361_200)
+        self.assertEqual(rows['openai']['estimated_cost_nanousd'], 405_000)
+
+        response = Mock(status_code=200)
+        response.json.return_value = dict(variants[1][2], id='custom-usage', model='private-model')
+        with patch('outlook_web.ai.llm.requests.post', return_value=response):
+            result = self.client.post('/api/ai/settings/test', json={
+                'provider': 'deepseek', 'model': 'private-model', 'deepseek_api_key': 'test-key',
+                'deepseek_base_url': 'https://example.test',
+            })
+        self.assertEqual(result.status_code, 200)
+        price_data = {'provider': 'deepseek', 'model': 'private-model', 'input_rate': '1',
+                      'cached_rate': '0.0625', 'cache_write_rate': '0', 'output_rate': '2'}
+        self.assertEqual(self.client.put('/api/ai/billing/rates', json=price_data).status_code, 200)
+        billing = self.client.get('/api/ai/billing').json
+        rows = {row['model']: row for row in billing['models']}
+        self.assertEqual(rows['private-model']['estimated_cost_nanousd'], 1_012_500)
+        self.assertEqual(rows['private-model']['unpriced_requests'], 0)
+        self.assertEqual(billing['rates'][0]['input_rate'], 1)
 
     def test_hydrogen_uses_independent_thinking_levels_for_reply_and_translation(self):
         initial = self.client.get('/api/ai/settings').get_json()['settings']
