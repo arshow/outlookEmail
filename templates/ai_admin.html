@@ -182,6 +182,11 @@
             <div class="ai-section">
                 <h2>Cloudflare Clef 决策模型</h2>
                 <p class="hint">clef-flash 只做分类 / 评分 / 是否判断，不能写回复或翻译。智能回复仍使用上方 Gemini / DeepSeek。</p>
+                <label class="inline-check">
+                    <input type="checkbox" id="autoPrecheckEnabled">
+                    <span>启用新邮件自动预判（总开关）</span>
+                </label>
+                <p class="hint">开启后，仅对已开启「AI 预判」的邮箱生效。关闭后，所有邮箱暂停新邮件自动预判。</p>
                 <div class="ai-grid">
                     <label>
                         Cloudflare Account ID
@@ -321,6 +326,6 @@
     </div>
 
     <div class="toast" id="toast"></div>
-    <script src="{{ url_for('static', filename='js/ai_admin.js') }}"></script>
+    <script src="{{ url_for('static', filename='js/ai_admin.js', v=frontend_asset_hash) }}"></script>
 </body>
 </html>

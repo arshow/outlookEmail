@@ -26,6 +26,7 @@ from outlook_web.ai.service import analyze_email, refine_reply, translate_email_
 from outlook_web.ai.settings import (
     admin_ai_reply_settings,
     get_ai_reply_settings,
+    is_auto_precheck_enabled,
     parse_socks5,
     public_ai_reply_settings,
     save_ai_reply_settings,
@@ -71,7 +72,7 @@ def enqueue_inbox_mail_precheck(
     if not is_precheck_folder(folder_name):
         return 0
     matched = collect_new_inbox_emails(emails, new_message_ids)
-    if not matched:
+    if not matched or not is_auto_precheck_enabled(get_setting):
         return 0
     snapshot = {
         'id': int(account.get('id') or 0),
@@ -146,7 +147,10 @@ def _serialize_rule(row: Dict[str, Any]) -> Dict[str, Any]:
 @login_required
 def ai_admin_page():
     _ensure_ai_tables()
-    return render_template('ai_admin.html')
+    return render_template(
+        'ai_admin.html',
+        frontend_asset_hash=compute_static_assets_hash(('js/ai_admin.js',)),
+    )
 
 
 def _apply_ai_settings_overrides(settings: Dict[str, Any], data: Dict[str, Any]) -> Dict[str, Any]:

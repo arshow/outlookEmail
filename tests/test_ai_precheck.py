@@ -264,7 +264,7 @@ class AiPrecheckPipelineTestCase(unittest.TestCase):
 
     def test_enqueue_respects_flag_and_folder(self):
         emails = [CUSTOMER_MAIL]
-        with patch.object(web_outlook_app, '_ai_precheck_executor') as executor:
+        with self.app.app_context(), patch.object(web_outlook_app, '_ai_precheck_executor') as executor:
             disabled = web_outlook_app.enqueue_inbox_mail_precheck(
                 self.account, emails, ['msg-customer-1'], folder='inbox'
             )
@@ -288,6 +288,43 @@ class AiPrecheckPipelineTestCase(unittest.TestCase):
             )
             self.assertEqual(junk, 1)
             self.assertEqual(executor.submit.call_count, 2)
+
+    def test_global_precheck_switch_controls_queue_and_worker(self):
+        settings_url = '/api/ai/settings'
+        enabled_account = dict(self.account, ai_precheck_enabled=True)
+        self.assertTrue(self.client.get(settings_url).json['settings']['auto_precheck_enabled'])
+        initial = self.client.get(settings_url).json['settings']['enabled']
+        try:
+            saved = self.client.put(settings_url, json={'auto_precheck_enabled': False})
+            self.assertEqual(saved.status_code, 200)
+            self.assertFalse(saved.json['settings']['auto_precheck_enabled'])
+            self.assertFalse(self.client.get(settings_url).json['settings']['auto_precheck_enabled'])
+            self.assertEqual(saved.json['settings']['enabled'], initial)
+
+            with self.app.app_context(), patch.object(web_outlook_app, '_ai_precheck_executor') as executor:
+                for folder in ('inbox', 'junkemail'):
+                    self.assertEqual(web_outlook_app.enqueue_inbox_mail_precheck(
+                        enabled_account, [CUSTOMER_MAIL], [CUSTOMER_MAIL['id']], folder=folder
+                    ), 0)
+                executor.submit.assert_not_called()
+                settings = web_outlook_app._load_ai_settings()
+
+            clef = Mock()
+            analyze = Mock()
+            result = self._run(CUSTOMER_MAIL, settings=settings, call_clef_fn=clef, analyze_fn=analyze)
+            self.assertEqual(result['reason'], 'auto_precheck_disabled')
+            self.assertIsNone(self._run_row(CUSTOMER_MAIL['id']))
+            clef.assert_not_called()
+            analyze.assert_not_called()
+        finally:
+            restored = self.client.put(settings_url, json={'auto_precheck_enabled': True})
+            self.assertTrue(restored.json['settings']['auto_precheck_enabled'])
+
+        with self.app.app_context(), patch.object(web_outlook_app, '_ai_precheck_executor') as executor:
+            self.assertEqual(web_outlook_app.enqueue_inbox_mail_precheck(
+                enabled_account, [CUSTOMER_MAIL], [CUSTOMER_MAIL['id']]
+            ), 1)
+            executor.submit.assert_called_once()
 
     def _inbox_fetch_payload(self):
         return {

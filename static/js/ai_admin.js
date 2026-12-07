@@ -56,6 +56,7 @@
         const data = await api('/api/ai/settings');
         const s = data.settings || {};
         document.getElementById('aiEnabled').checked = !!s.enabled;
+        document.getElementById('autoPrecheckEnabled').checked = s.auto_precheck_enabled !== false;
         document.getElementById('aiProvider').value = s.provider || 'gemini';
         document.getElementById('aiModel').value = s.model || '';
         document.getElementById('geminiHydrogenThinking').value = s.gemini_hydrogen.thinking_level;
@@ -177,6 +178,7 @@
     async function saveSettings(extra = {}) {
         const payload = {
             enabled: document.getElementById('aiEnabled').checked,
+            auto_precheck_enabled: document.getElementById('autoPrecheckEnabled').checked,
             provider: document.getElementById('aiProvider').value,
             model: document.getElementById('aiModel').value.trim(),
             gemini_base_url: document.getElementById('geminiBaseUrl').value.trim(),

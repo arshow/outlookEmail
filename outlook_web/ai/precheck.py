@@ -208,6 +208,9 @@ def process_inbox_precheck_item(
     call_clef_fn: Callable[..., Dict[str, Any]] = call_clef,
     analyze_fn: Callable[..., Dict[str, Any]] = analyze_email,
 ) -> Dict[str, Any]:
+    if not settings.get('auto_precheck_enabled', True):
+        return {'success': True, 'skipped': True, 'reason': 'auto_precheck_disabled'}
+
     account_id = int(account.get('id') or 0)
     account_email = str(account.get('email') or '').strip()
     message_id = email_message_id(email_item)

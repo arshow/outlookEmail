@@ -16,6 +16,7 @@ from outlook_web.ai.constants import (
     PROVIDER_DEEPSEEK,
     PROVIDER_GEMINI,
     PROVIDERS,
+    SETTING_AUTO_PRECHECK_ENABLED,
     SETTING_CLOUDFLARE_ACCOUNT_ID,
     SETTING_CLOUDFLARE_API_TOKEN,
     SETTING_CLOUDFLARE_MODEL,
@@ -164,6 +165,10 @@ def normalize_quick_instructions(value: Any) -> list:
     return result
 
 
+def is_auto_precheck_enabled(get_setting: Callable[[str, str], str]) -> bool:
+    return _truthy(get_setting(SETTING_AUTO_PRECHECK_ENABLED, 'true'))
+
+
 def get_ai_reply_settings(
     *,
     get_setting: Callable[[str, str], str],
@@ -195,6 +200,7 @@ def get_ai_reply_settings(
 
     return {
         'enabled': _truthy(get_setting(SETTING_ENABLED, 'false')),
+        'auto_precheck_enabled': is_auto_precheck_enabled(get_setting),
         'provider': provider,
         'model': model,
         'gemini_base_url': str(get_setting(SETTING_GEMINI_BASE_URL, DEFAULT_GEMINI_BASE_URL) or DEFAULT_GEMINI_BASE_URL).strip(),
@@ -254,6 +260,7 @@ def public_ai_reply_settings(settings: Dict[str, Any]) -> Dict[str, Any]:
 def admin_ai_reply_settings(settings: Dict[str, Any]) -> Dict[str, Any]:
     """Admin page only: include decrypted keys and provider remarks."""
     payload = public_ai_reply_settings(settings)
+    payload['auto_precheck_enabled'] = settings.get('auto_precheck_enabled', True)
     payload['gemini_api_key'] = str(settings.get('gemini_api_key') or '')
     payload['gemini_hydrogen'] = settings.get('gemini_hydrogen') or DEFAULT_GEMINI_HYDROGEN.copy()
     payload['deepseek_api_key'] = str(settings.get('deepseek_api_key') or '')
@@ -316,6 +323,11 @@ def save_ai_reply_settings(
         value = 'true' if _truthy(data.get('enabled')) else 'false'
         if set_setting(SETTING_ENABLED, value):
             updated.append(SETTING_ENABLED)
+
+    if 'auto_precheck_enabled' in data:
+        value = 'true' if _truthy(data.get('auto_precheck_enabled')) else 'false'
+        if set_setting(SETTING_AUTO_PRECHECK_ENABLED, value):
+            updated.append(SETTING_AUTO_PRECHECK_ENABLED)
 
     if 'provider' in data:
         provider = str(data.get('provider') or '').strip().lower()

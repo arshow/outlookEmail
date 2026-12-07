@@ -57,6 +57,7 @@ INTENTS = (
 REFINE_MODES = ('shorter', 'politer', 'regenerate', 'custom', 'translate_zh', 'translate')
 
 SETTING_ENABLED = 'ai_reply_enabled'
+SETTING_AUTO_PRECHECK_ENABLED = 'ai_auto_precheck_enabled'
 SETTING_PROVIDER = 'ai_reply_provider'
 SETTING_MODEL = 'ai_reply_model'
 SETTING_GEMINI_API_KEY = 'ai_reply_gemini_api_key'
