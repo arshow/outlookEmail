@@ -186,7 +186,7 @@ def ai_admin_page():
         'ai_admin.html',
         openai_default_model=DEFAULT_OPENAI_MODEL,
         openai_model_efforts=OPENAI_MODEL_EFFORTS,
-        frontend_asset_hash=compute_static_assets_hash(('js/ai_admin.js',)),
+        frontend_asset_hash=compute_static_assets_hash(('css/ai_admin.css', 'js/ai_admin.js')),
     )
 
 
