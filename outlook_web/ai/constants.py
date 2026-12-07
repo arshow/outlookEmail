@@ -8,12 +8,20 @@ CONTEXT_SCOPES = (CONTEXT_SCOPE_CURRENT, CONTEXT_SCOPE_CONTACT_LOCAL)
 
 PROVIDER_GEMINI = 'gemini'
 PROVIDER_DEEPSEEK = 'deepseek'
-PROVIDERS = (PROVIDER_GEMINI, PROVIDER_DEEPSEEK)
+PROVIDER_OPENAI = 'openai'
+PROVIDERS = (PROVIDER_GEMINI, PROVIDER_DEEPSEEK, PROVIDER_OPENAI)
 
 DEFAULT_PROVIDER = PROVIDER_GEMINI
 DEFAULT_GEMINI_MODEL = 'gemini-2.5-flash'
 GEMINI_HYDROGEN_MODEL = 'gemini-4-hydrogen'
 DEFAULT_DEEPSEEK_MODEL = 'deepseek-chat'
+DEFAULT_OPENAI_MODEL = 'gpt-6-luna'
+DEFAULT_MODELS = {
+    PROVIDER_GEMINI: DEFAULT_GEMINI_MODEL,
+    PROVIDER_DEEPSEEK: DEFAULT_DEEPSEEK_MODEL,
+    PROVIDER_OPENAI: DEFAULT_OPENAI_MODEL,
+}
+OPENAI_API_BASE_URL = 'https://api.openai.com/v1'
 DEFAULT_GEMINI_BASE_URL = 'https://generativelanguage.googleapis.com'
 DEFAULT_DEEPSEEK_BASE_URL = 'https://api.deepseek.com'
 DEFAULT_CLOUDFLARE_AI_BASE_URL = 'https://api.cloudflare.com/client/v4'
@@ -62,6 +70,7 @@ SETTING_PROVIDER = 'ai_reply_provider'
 SETTING_MODEL = 'ai_reply_model'
 SETTING_GEMINI_API_KEY = 'ai_reply_gemini_api_key'
 SETTING_DEEPSEEK_API_KEY = 'ai_reply_deepseek_api_key'
+SETTING_OPENAI_API_KEY = 'ai_reply_openai_api_key'
 SETTING_GEMINI_REMARK = 'ai_reply_gemini_remark'
 SETTING_DEEPSEEK_REMARK = 'ai_reply_deepseek_remark'
 SETTING_GEMINI_BASE_URL = 'ai_reply_gemini_base_url'

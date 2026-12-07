@@ -1702,7 +1702,7 @@
                 }
                 if (!data.enabled) {
                     if (statusHint) {
-                        statusHint.innerHTML = 'AI 未启用。可前往 <a href="/ai" target="_blank" rel="noopener">/ai</a> 配置 Gemini / DeepSeek。';
+                        statusHint.innerHTML = 'AI 未启用。可前往 <a href="/ai" target="_blank" rel="noopener">/ai</a> 配置 AI 提供商。';
                     }
                 } else if (!data.ready) {
                     if (statusHint) {

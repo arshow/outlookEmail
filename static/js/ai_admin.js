@@ -1,5 +1,7 @@
 (() => {
     let csrfToken = null;
+    let activeProvider = null;
+    const modelByProvider = new Map();
 
     function showToast(message, isError = false) {
         const el = document.getElementById('toast');
@@ -43,6 +45,39 @@
         document.querySelectorAll('.ai-panel').forEach((panel) => {
             panel.classList.toggle('active', panel.id === `panel-${tab}`);
         });
+        if (tab === 'billing') loadBilling().catch(err => showToast(err.message, true));
+    }
+
+    function formatCost(nanousd) {
+        return new Intl.NumberFormat('zh-CN', {
+            style: 'currency', currency: 'USD', maximumFractionDigits: 9,
+        }).format(nanousd / 1e9);
+    }
+
+    async function loadBilling() {
+        const data = await api('/api/ai/billing', { cache: 'no-store' });
+        const rows = data.models || [];
+        const body = document.getElementById('billingTableBody');
+        body.replaceChildren();
+        const priced = rows.filter(row => row.estimated_cost_nanousd !== null);
+        const total = priced.reduce((sum, row) => sum + row.estimated_cost_nanousd, 0);
+        const unpriced = rows.reduce((sum, row) => sum + row.unpriced_requests, 0);
+        const estimate = priced.length ? formatCost(total) : '—';
+        document.getElementById('billingSummary').textContent = rows.length
+            ? `已估算费用 ${estimate} · 无报价调用 ${unpriced.toLocaleString('zh-CN')} 次`
+            : '近 30 天暂无 OpenAI 调用用量。';
+        for (const row of rows) {
+            const fields = [
+                row.model, row.requests, row.input_tokens, row.cached_tokens,
+                row.cache_write_tokens, row.output_tokens,
+                row.estimated_cost_nanousd === null ? '—' : formatCost(row.estimated_cost_nanousd),
+                row.unpriced_requests,
+            ];
+            const tr = body.insertRow();
+            for (const value of fields) {
+                tr.insertCell().textContent = typeof value === 'number' ? value.toLocaleString('zh-CN') : value;
+            }
+        }
     }
 
     function splitCsv(value) {
@@ -59,6 +94,10 @@
         document.getElementById('autoPrecheckEnabled').checked = s.auto_precheck_enabled !== false;
         document.getElementById('aiProvider').value = s.provider || 'gemini';
         document.getElementById('aiModel').value = s.model || '';
+        activeProvider = document.getElementById('aiProvider').value;
+        modelByProvider.set(activeProvider, s.model || '');
+        document.getElementById('openaiApiKey').value = '';
+        document.getElementById('openaiKeyHint').textContent = s.openai_api_key_configured ? '已配置' : '未配置';
         document.getElementById('geminiHydrogenThinking').value = s.gemini_hydrogen.thinking_level;
         document.getElementById('geminiHydrogenTranslationThinking').value =
             s.gemini_hydrogen.translation_thinking_level;
@@ -206,6 +245,8 @@
         const clefToken = document.getElementById('clefApiToken').value.trim();
         if (geminiKey) payload.gemini_api_key = geminiKey;
         if (deepseekKey) payload.deepseek_api_key = deepseekKey;
+        const openaiKey = document.getElementById('openaiApiKey').value.trim();
+        if (openaiKey) payload.openai_api_key = openaiKey;
         if (clefToken) payload.cloudflare_api_token = clefToken;
         await api('/api/ai/settings', { method: 'PUT', body: JSON.stringify(payload) });
         showToast('设置已保存');
@@ -231,6 +272,8 @@
         const deepseekKey = document.getElementById('deepseekApiKey').value.trim();
         if (geminiKey) payload.gemini_api_key = geminiKey;
         if (deepseekKey) payload.deepseek_api_key = deepseekKey;
+        const openaiKey = document.getElementById('openaiApiKey').value.trim();
+        if (openaiKey) payload.openai_api_key = openaiKey;
         return payload;
     }
 
@@ -300,6 +343,7 @@
                 method: 'POST',
                 body: JSON.stringify(collectCredentialOverrides()),
             });
+            if (data.provider !== document.getElementById('aiProvider').value) return;
             renderModelList(data.models || [], data.provider || '');
             showToast(`已读取 ${data.count || 0} 个模型`);
         } finally {
@@ -471,11 +515,22 @@
     }
 
     function bindEvents() {
-        document.getElementById('aiProvider').addEventListener('change', renderHydrogenSettings);
+        document.getElementById('aiProvider').addEventListener('change', (event) => {
+            const model = document.getElementById('aiModel');
+            modelByProvider.set(activeProvider, model.value);
+            activeProvider = event.target.value;
+            model.value = modelByProvider.get(activeProvider) ?? event.target.selectedOptions[0]?.dataset.defaultModel ?? '';
+            document.getElementById('aiModelList').hidden = true;
+            document.getElementById('aiModelListHint').textContent = '';
+            renderHydrogenSettings();
+        });
         document.getElementById('aiModel').addEventListener('input', renderHydrogenSettings);
         document.getElementById('geminiSocksEnabled').addEventListener('change', renderGeminiProxyStatus);
         document.querySelectorAll('.ai-tab').forEach((btn) => {
             btn.addEventListener('click', () => switchTab(btn.dataset.tab));
+        });
+        document.getElementById('reloadBillingBtn').addEventListener('click', () => {
+            loadBilling().catch(err => showToast(err.message, true));
         });
         document.getElementById('addQuickInstructionBtn').addEventListener('click', () => {
             appendQuickInstructionRow('');
@@ -497,6 +552,9 @@
         });
         document.getElementById('clearDeepseekKeyBtn').addEventListener('click', () => {
             saveSettings({ clear_deepseek_api_key: true }).catch((err) => showToast(err.message, true));
+        });
+        document.getElementById('clearOpenaiKeyBtn').addEventListener('click', () => {
+            saveSettings({ clear_openai_api_key: true }).catch((err) => showToast(err.message, true));
         });
         document.getElementById('clearClefTokenBtn').addEventListener('click', () => {
             saveSettings({ clear_cloudflare_api_token: true }).catch((err) => showToast(err.message, true));

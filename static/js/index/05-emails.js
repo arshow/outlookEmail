@@ -4221,8 +4221,8 @@
 
         function providerDisplayName(provider, model) {
             if (provider === 'mymemory') return 'MyMemory 免费翻译';
-            if (provider === 'ai' || provider === 'gemini' || provider === 'deepseek') {
-                const name = provider === 'ai' ? 'AI' : String(provider).toUpperCase();
+            if (['ai', 'gemini', 'deepseek', 'openai'].includes(provider)) {
+                const name = provider === 'openai' ? 'OpenAI' : String(provider).toUpperCase();
                 return model ? `AI 翻译（${name} / ${model}）` : 'AI 翻译';
             }
             return provider ? `翻译（${provider}）` : '翻译';

@@ -95,6 +95,7 @@ def _translate_reply_zh(credentials: Dict[str, Any], reply_text: str) -> str:
         deepseek_base_url=credentials['deepseek_base_url'],
         gemini_socks5=credentials.get('gemini_socks5'),
         gemini_hydrogen=_translation_hydrogen_settings(credentials),
+        on_openai_usage=credentials.get('on_openai_usage'),
         thinking_budget=0,
     )
     parsed = _coerce_translation_payload(text, credentials['provider'])
@@ -162,6 +163,7 @@ def translate_email_to_zh(
         deepseek_base_url=credentials['deepseek_base_url'],
         gemini_socks5=credentials.get('gemini_socks5'),
         gemini_hydrogen=_translation_hydrogen_settings(credentials),
+        on_openai_usage=credentials.get('on_openai_usage'),
         thinking_budget=0,
     )
     parsed = _coerce_translation_payload(raw_text, credentials['provider'])
@@ -305,6 +307,7 @@ def analyze_email(
             deepseek_base_url=credentials['deepseek_base_url'],
             gemini_socks5=credentials.get('gemini_socks5'),
             gemini_hydrogen=credentials.get('gemini_hydrogen'),
+            on_openai_usage=credentials.get('on_openai_usage'),
         )
         parsed = parse_json_text(raw_text, f"{credentials['provider']} 返回了无效分析 JSON")
         analysis = normalize_analysis(parsed)
@@ -450,6 +453,7 @@ def refine_reply(
             deepseek_base_url=credentials['deepseek_base_url'],
             gemini_socks5=credentials.get('gemini_socks5'),
             gemini_hydrogen=hydrogen,
+            on_openai_usage=credentials.get('on_openai_usage'),
         )
         parsed = parse_json_text(raw_text, f"{credentials['provider']} 返回了无效改写 JSON")
         result = normalize_refined_reply(parsed, fallback_language=language)

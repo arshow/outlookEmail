@@ -2,7 +2,7 @@ import json
 import os
 import tempfile
 import unittest
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 
 
 if 'DATABASE_PATH' not in os.environ:
@@ -29,6 +29,7 @@ class AiReplyTestCase(unittest.TestCase):
             db = web_outlook_app.get_db()
             db.execute('DELETE FROM ai_drafts')
             db.execute('DELETE FROM ai_analysis_runs')
+            db.execute('DELETE FROM ai_openai_usage')
             db.execute('DELETE FROM ai_knowledge_entries')
             db.execute('DELETE FROM ai_rule_versions')
             db.execute('DELETE FROM retained_normal_mail_messages')
@@ -43,6 +44,7 @@ class AiReplyTestCase(unittest.TestCase):
                 'ai_reply_model',
                 'ai_reply_gemini_api_key',
                 'ai_reply_deepseek_api_key',
+                'ai_reply_openai_api_key',
                 'ai_reply_gemini_remark',
                 'ai_reply_deepseek_remark',
                 'ai_reply_gemini_base_url',
@@ -73,6 +75,98 @@ class AiReplyTestCase(unittest.TestCase):
         self.assertIn(b'clef-flash', response.data)
         self.assertIn(b'testClefBtn', response.data)
         self.assertIn(b'gemini-4-hydrogen', response.data)
+        self.assertIn(b'openaiApiKey', response.data)
+
+    def test_openai_settings_models_and_reply_use_responses_api(self):
+        from outlook_web.ai.constants import ANALYSIS_JSON_EXAMPLE, SETTING_OPENAI_API_KEY
+        from outlook_web.ai.service import analyze_email
+
+        endpoint = '/api/ai/settings'
+        response = self.client.put(endpoint, json={
+            'enabled': True, 'provider': 'openai', 'openai_api_key': 'test-openai-key',
+        })
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json['settings']['model'], 'gpt-6-luna')
+        self.assertTrue(response.json['settings']['openai_api_key_configured'])
+        self.assertNotIn(b'test-openai-key', self.client.get(endpoint).data)
+        self.assertTrue(self.client.get('/api/ai/status').json['ready'])
+        with self.app.app_context():
+            self.assertNotEqual(web_outlook_app.get_setting(SETTING_OPENAI_API_KEY), 'test-openai-key')
+            self.assertEqual(web_outlook_app.get_setting_decrypted(SETTING_OPENAI_API_KEY), 'test-openai-key')
+
+        model_response = Mock(status_code=200)
+        model_response.json.return_value = {'data': [{'id': 'gpt-6-luna', 'owned_by': 'openai'}]}
+        with patch('outlook_web.ai.llm.requests.get', return_value=model_response) as get:
+            models = self.client.post(f'{endpoint}/models', json={})
+        self.assertEqual(models.json['models'][0]['id'], 'gpt-6-luna')
+        self.assertEqual(get.call_args.args[0], 'https://api.openai.com/v1/models')
+
+        def output(data):
+            response = Mock(status_code=200)
+            response.json.return_value = {
+                'status': 'completed',
+                'id': 'resp_luna_test',
+                'model': 'gpt-6-luna',
+                'usage': {
+                    'input_tokens': 1000, 'output_tokens': 100,
+                    'input_tokens_details': {'cached_tokens': 200, 'cache_write_tokens': 100},
+                },
+                'output': [
+                    {'type': 'reasoning', 'summary': []},
+                    {'type': 'message', 'content': [{'type': 'output_text', 'text': json.dumps(data)}]},
+                ],
+            }
+            return response
+
+        with patch('outlook_web.ai.llm.requests.post', return_value=output({'ok': True, 'provider': 'openai'})):
+            self.assertTrue(self.client.post(f'{endpoint}/test', json={}).json['success'])
+        with self.app.app_context(), patch(
+            'outlook_web.ai.llm.requests.post', return_value=output(ANALYSIS_JSON_EXAMPLE)
+        ) as post:
+            result = analyze_email(
+                db=web_outlook_app.get_db(),
+                settings=web_outlook_app._load_ai_settings(),
+                account_email='user@example.com',
+                account_id=0,
+                message_id='openai-test',
+                current_detail={'subject': 'Order update', 'from': 'buyer@example.com', 'body': 'Can you check my order?'},
+            )
+        self.assertTrue(result['success'])
+        self.assertEqual(result['provider'], 'openai')
+        self.assertEqual(post.call_args.args[0], 'https://api.openai.com/v1/responses')
+        with self.subTest('request configuration'):
+            self.assertEqual(post.call_args.kwargs['headers']['Authorization'], 'Bearer test-openai-key')
+            body = post.call_args.kwargs['json']
+            self.assertEqual(body['text']['format'], {'type': 'json_object'})
+            self.assertFalse(body['store'])
+            self.assertEqual(body['model'], 'gpt-6-luna')
+        billing = self.client.get('/api/ai/billing').json['models']
+        self.assertEqual(billing, [{
+            'model': 'gpt-6-luna', 'requests': 1, 'input_tokens': 1000,
+            'cached_tokens': 200, 'cache_write_tokens': 100, 'output_tokens': 100,
+            'estimated_cost_nanousd': 134_500, 'unpriced_requests': 0,
+        }])
+        cleared = self.client.put(endpoint, json={'clear_openai_api_key': True})
+        self.assertFalse(cleared.json['settings']['openai_api_key_configured'])
+        self.assertFalse(self.client.get('/api/ai/status').json['ready'])
+
+    def test_openai_billing_counts_incomplete_and_unpriced_responses(self):
+        endpoint = '/api/ai/settings/test'
+        response = Mock(status_code=200)
+        payload = {
+            'id': 'resp_incomplete', 'model': 'gpt-6-luna', 'status': 'incomplete',
+            'incomplete_details': {'reason': 'max_output_tokens'},
+            'usage': {'input_tokens': 273_000, 'output_tokens': 200},
+        }
+        response.json.side_effect = [payload, dict(payload, id='resp_unknown', model='other-model')]
+        with patch('outlook_web.ai.llm.requests.post', return_value=response):
+            for _ in range(2):
+                result = self.client.post(endpoint, json={'provider': 'openai', 'openai_api_key': 'test-key'})
+                self.assertEqual(result.status_code, 400)
+        rows = {row['model']: row for row in self.client.get('/api/ai/billing').json['models']}
+        self.assertEqual(rows['gpt-6-luna']['estimated_cost_nanousd'], 54_750_000)
+        self.assertIsNone(rows['other-model']['estimated_cost_nanousd'])
+        self.assertEqual(rows['other-model']['unpriced_requests'], 1)
 
     def test_hydrogen_uses_independent_thinking_levels_for_reply_and_translation(self):
         initial = self.client.get('/api/ai/settings').get_json()['settings']

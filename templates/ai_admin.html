@@ -12,7 +12,7 @@
         <div class="ai-header">
             <div>
                 <h1>AI 回复管理</h1>
-                <p>配置 Gemini / DeepSeek、Cloudflare Clef 决策模型、知识库与回复规则。日常生成请在邮件回复窗口完成。</p>
+                <p>配置 AI 提供商、Cloudflare Clef 决策模型、知识库与回复规则。日常生成请在邮件回复窗口完成。</p>
             </div>
             <div class="ai-header-actions">
                 <a class="btn" href="/">返回邮箱</a>
@@ -24,6 +24,7 @@
             <button class="ai-tab" type="button" data-tab="knowledge">知识库</button>
             <button class="ai-tab" type="button" data-tab="rules">回复规则</button>
             <button class="ai-tab" type="button" data-tab="runs">分析记录</button>
+            <button class="ai-tab" type="button" data-tab="billing">用量与费用</button>
         </div>
 
         <section class="ai-panel active" id="panel-settings">
@@ -41,6 +42,7 @@
                         <select id="aiProvider">
                             <option value="gemini">Gemini</option>
                             <option value="deepseek">DeepSeek</option>
+                            <option value="openai" data-default-model="{{ openai_default_model }}">OpenAI（ChatGPT）</option>
                         </select>
                     </label>
                     <div class="ai-model-field">
@@ -57,6 +59,7 @@
                             <option value="gemini-2.0-flash"></option>
                             <option value="deepseek-chat"></option>
                             <option value="deepseek-reasoner"></option>
+                            <option value="{{ openai_default_model }}"></option>
                         </datalist>
                         <div class="model-list" id="aiModelList" hidden></div>
                         <span class="hint" id="aiModelListHint"></span>
@@ -161,6 +164,17 @@
                         </label>
                         <button class="btn ai-key-action" type="button" id="clearDeepseekKeyBtn">清空 DeepSeek Key</button>
                     </section>
+                    <section class="ai-provider-card" aria-labelledby="ai-openai-heading">
+                        <div class="ai-settings-heading">
+                            <h3 id="ai-openai-heading">OpenAI（ChatGPT）</h3>
+                            <span class="hint" id="openaiKeyHint"></span>
+                        </div>
+                        <label>
+                            API Key
+                            <input type="password" id="openaiApiKey" name="openai-api-key" placeholder="留空保留已保存的 Key" autocomplete="new-password" data-1p-ignore data-lpignore="true" data-form-type="other">
+                        </label>
+                        <button class="btn ai-key-action" type="button" id="clearOpenaiKeyBtn">清空 OpenAI Key</button>
+                    </section>
                 </div>
             </section>
 
@@ -181,7 +195,7 @@
             </section>
             <div class="ai-section">
                 <h2>Cloudflare Clef 决策模型</h2>
-                <p class="hint">clef-flash 只做分类 / 评分 / 是否判断，不能写回复或翻译。智能回复仍使用上方 Gemini / DeepSeek。</p>
+                <p class="hint">Clef 负责分类、评分和预判。回复草稿和翻译由上方选定的 AI 提供商生成。</p>
                 <label class="inline-check">
                     <input type="checkbox" id="autoPrecheckEnabled">
                     <span>启用新邮件自动预判（总开关）</span>
@@ -320,6 +334,31 @@
                         </tr>
                     </thead>
                     <tbody id="runsTableBody"></tbody>
+                </table>
+            </div>
+        </section>
+        <section class="ai-panel" id="panel-billing">
+            <div class="ai-settings-heading">
+                <h2>近 30 天 OpenAI 用量与费用</h2>
+                <button class="btn" type="button" id="reloadBillingBtn">刷新用量</button>
+            </div>
+            <p class="hint">按本项目收到的 API 用量估算美元费用。目前按 GPT-6 Luna 标准文本费率估算，其他模型或服务档位仅记录用量。OpenAI 账单以平台为准。</p>
+            <p id="billingSummary" role="status"></p>
+            <div style="overflow:auto;">
+                <table class="table">
+                    <thead>
+                        <tr>
+                            <th>模型</th>
+                            <th>调用数</th>
+                            <th>输入 Token</th>
+                            <th>缓存读取</th>
+                            <th>缓存写入</th>
+                            <th>输出 Token</th>
+                            <th>估算费用</th>
+                            <th>无报价调用</th>
+                        </tr>
+                    </thead>
+                    <tbody id="billingTableBody"></tbody>
                 </table>
             </div>
         </section>

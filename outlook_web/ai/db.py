@@ -105,6 +105,22 @@ def ensure_ai_schema(conn) -> None:
         ON ai_precheck_runs(account_id, folder, message_id)
     ''')
     cursor.execute('''
+        CREATE TABLE IF NOT EXISTS ai_openai_usage (
+            response_id TEXT PRIMARY KEY NOT NULL,
+            model TEXT NOT NULL,
+            input_tokens INTEGER NOT NULL,
+            cached_tokens INTEGER NOT NULL,
+            cache_write_tokens INTEGER NOT NULL,
+            output_tokens INTEGER NOT NULL,
+            estimated_cost_nanousd INTEGER,
+            created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+        )
+    ''')
+    cursor.execute('''
+        CREATE INDEX IF NOT EXISTS idx_ai_openai_usage_created
+        ON ai_openai_usage(created_at)
+    ''')
+    cursor.execute('''
         CREATE INDEX IF NOT EXISTS idx_ai_knowledge_enabled
         ON ai_knowledge_entries(enabled, priority DESC)
     ''')

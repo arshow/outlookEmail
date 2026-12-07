@@ -18,6 +18,8 @@ from outlook_web.ai.constants import (
     PRECHECK_DECISION_SKIPPED_NOTIFICATION,
     PRECHECK_FOLDER_ALIASES,
     PRECHECK_FOLDERS,
+    DEFAULT_PROVIDER,
+    PROVIDERS,
 )
 from outlook_web.ai.service import analyze_email
 from outlook_web.mail_reply_address import is_shopify_platform_address, looks_like_shopify_contact_form
@@ -131,10 +133,8 @@ def build_analysis_detail(email_item: Mapping[str, Any], message_id: str, folder
 def generation_ready(settings: Mapping[str, Any]) -> bool:
     if not settings.get('enabled'):
         return False
-    provider = str(settings.get('provider') or '').strip().lower()
-    if provider == 'deepseek':
-        return bool(settings.get('deepseek_api_key'))
-    return bool(settings.get('gemini_api_key'))
+    provider = str(settings.get('provider') or DEFAULT_PROVIDER).strip().lower()
+    return provider in PROVIDERS and bool(settings.get(f'{provider}_api_key'))
 
 
 def try_begin_precheck_run(

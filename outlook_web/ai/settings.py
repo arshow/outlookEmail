@@ -8,13 +8,13 @@ from typing import Any, Callable, Dict, Optional
 from outlook_web.ai.constants import (
     DEFAULT_CLEF_MODEL,
     DEFAULT_DEEPSEEK_BASE_URL,
-    DEFAULT_DEEPSEEK_MODEL,
+    DEFAULT_MODELS,
     DEFAULT_GEMINI_BASE_URL,
-    DEFAULT_GEMINI_MODEL,
     DEFAULT_PROVIDER,
     GEMINI_HYDROGEN_MODEL,
     PROVIDER_DEEPSEEK,
     PROVIDER_GEMINI,
+    PROVIDER_OPENAI,
     PROVIDERS,
     SETTING_AUTO_PRECHECK_ENABLED,
     SETTING_CLOUDFLARE_ACCOUNT_ID,
@@ -30,6 +30,7 @@ from outlook_web.ai.constants import (
     SETTING_GEMINI_REMARK,
     SETTING_GEMINI_SOCKS5,
     SETTING_MODEL,
+    SETTING_OPENAI_API_KEY,
     SETTING_PROVIDER,
     SETTING_DEEPSEEK_REMARK,
     SETTING_QUICK_INSTRUCTIONS,
@@ -179,10 +180,11 @@ def get_ai_reply_settings(
         provider = DEFAULT_PROVIDER
     model = str(get_setting(SETTING_MODEL, '') or '').strip()
     if not model:
-        model = DEFAULT_GEMINI_MODEL if provider == PROVIDER_GEMINI else DEFAULT_DEEPSEEK_MODEL
+        model = DEFAULT_MODELS[provider]
 
     gemini_key = get_setting_decrypted(SETTING_GEMINI_API_KEY, '') or ''
     deepseek_key = get_setting_decrypted(SETTING_DEEPSEEK_API_KEY, '') or ''
+    openai_key = get_setting_decrypted(SETTING_OPENAI_API_KEY, '') or ''
     cloudflare_token = get_setting_decrypted(SETTING_CLOUDFLARE_API_TOKEN, '') or ''
     socks = parse_socks5(get_setting_decrypted(SETTING_GEMINI_SOCKS5, '') or get_setting(SETTING_GEMINI_SOCKS5, ''))
     try:
@@ -210,6 +212,7 @@ def get_ai_reply_settings(
         'quick_instructions': normalize_quick_instructions(get_setting(SETTING_QUICK_INSTRUCTIONS, '')),
         'gemini_api_key_configured': bool(gemini_key),
         'deepseek_api_key_configured': bool(deepseek_key),
+        'openai_api_key_configured': bool(openai_key),
         'gemini_api_key_masked': '********' if gemini_key else '',
         'deepseek_api_key_masked': '********' if deepseek_key else '',
         'gemini_remark': str(get_setting(SETTING_GEMINI_REMARK, '') or ''),
@@ -224,6 +227,7 @@ def get_ai_reply_settings(
         # Internal secrets for callers that need them (routes strip before JSON).
         'gemini_api_key': gemini_key,
         'deepseek_api_key': deepseek_key,
+        'openai_api_key': openai_key,
         'cloudflare_api_token': cloudflare_token,
         'gemini_socks5_full': socks,
     }
@@ -240,6 +244,7 @@ def public_ai_reply_settings(settings: Dict[str, Any]) -> Dict[str, Any]:
         'quick_instructions': list(settings.get('quick_instructions') or []),
         'gemini_api_key_configured': bool(settings.get('gemini_api_key_configured')),
         'deepseek_api_key_configured': bool(settings.get('deepseek_api_key_configured')),
+        'openai_api_key_configured': bool(settings.get('openai_api_key_configured')),
         'gemini_api_key_masked': settings.get('gemini_api_key_masked') or '',
         'deepseek_api_key_masked': settings.get('deepseek_api_key_masked') or '',
         'gemini_socks5': settings.get('gemini_socks5') or {
@@ -276,16 +281,15 @@ def resolve_runtime_credentials(settings: Dict[str, Any], provider: Optional[str
     if provider_name not in PROVIDERS:
         raise ValueError('无效的 AI 提供商')
     model = str(settings.get('model') or '').strip()
-    if not model:
-        model = DEFAULT_GEMINI_MODEL if provider_name == PROVIDER_GEMINI else DEFAULT_DEEPSEEK_MODEL
-    if provider_name == PROVIDER_GEMINI:
-        api_key = str(settings.get('gemini_api_key') or '')
-        if not api_key:
-            raise ValueError('未配置 Gemini API Key')
-    else:
-        api_key = str(settings.get('deepseek_api_key') or '')
-        if not api_key:
-            raise ValueError('未配置 DeepSeek API Key')
+    provider_label = {
+        PROVIDER_GEMINI: 'Gemini',
+        PROVIDER_DEEPSEEK: 'DeepSeek',
+        PROVIDER_OPENAI: 'OpenAI',
+    }[provider_name]
+    model = model or DEFAULT_MODELS[provider_name]
+    api_key = str(settings.get(f'{provider_name}_api_key') or '')
+    if not api_key:
+        raise ValueError(f'未配置 {provider_label} API Key')
     credentials = {
         'provider': provider_name,
         'model': model,
@@ -295,6 +299,8 @@ def resolve_runtime_credentials(settings: Dict[str, Any], provider: Optional[str
         'gemini_socks5': settings.get('gemini_socks5_full') or parse_socks5(settings.get('gemini_socks5')),
         'system_persona': settings.get('system_persona') or '',
     }
+    if provider_name == PROVIDER_OPENAI:
+        credentials['on_openai_usage'] = settings.get('on_openai_usage')
     if provider_name == PROVIDER_GEMINI and model.lower() == GEMINI_HYDROGEN_MODEL:
         credentials['gemini_hydrogen'] = {
             **DEFAULT_GEMINI_HYDROGEN,
@@ -332,9 +338,12 @@ def save_ai_reply_settings(
     if 'provider' in data:
         provider = str(data.get('provider') or '').strip().lower()
         if provider not in PROVIDERS:
-            raise ValueError('provider 必须是 gemini 或 deepseek')
+            raise ValueError('provider 必须是 gemini、deepseek 或 openai')
+        previous_provider = get_setting(SETTING_PROVIDER, DEFAULT_PROVIDER)
         if set_setting(SETTING_PROVIDER, provider):
             updated.append(SETTING_PROVIDER)
+            if 'model' not in data and provider != previous_provider and set_setting(SETTING_MODEL, ''):
+                updated.append(SETTING_MODEL)
 
     if 'model' in data:
         model = str(data.get('model') or '').strip()
@@ -379,6 +388,14 @@ def save_ai_reply_settings(
         if key:
             if set_setting_encrypted(SETTING_GEMINI_API_KEY, key):
                 updated.append(SETTING_GEMINI_API_KEY)
+
+    if data.get('clear_openai_api_key'):
+        if set_setting(SETTING_OPENAI_API_KEY, ''):
+            updated.append(SETTING_OPENAI_API_KEY)
+    elif data.get('openai_api_key'):
+        key = str(data['openai_api_key']).strip()
+        if key and key != '********' and set_setting_encrypted(SETTING_OPENAI_API_KEY, key):
+            updated.append(SETTING_OPENAI_API_KEY)
 
     if data.get('clear_deepseek_api_key'):
         if set_setting_encrypted(SETTING_DEEPSEEK_API_KEY, ''):

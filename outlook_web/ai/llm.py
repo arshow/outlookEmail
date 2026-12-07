@@ -13,6 +13,10 @@ from outlook_web.ai.constants import (
     DEFAULT_GEMINI_BASE_URL,
     GEMINI_HYDROGEN_MODEL,
     PROVIDER_DEEPSEEK,
+    PROVIDER_OPENAI,
+    DEFAULT_OPENAI_MODEL,
+    DEFAULT_MODELS,
+    OPENAI_API_BASE_URL,
     PROVIDER_GEMINI,
 )
 from outlook_web.ai.settings import DEFAULT_GEMINI_HYDROGEN
@@ -282,6 +286,69 @@ def call_deepseek(
     return text
 
 
+def call_openai(
+    *,
+    api_key: str,
+    model: str,
+    prompt: str,
+    max_output_tokens: int,
+    timeout: int = 90,
+    on_usage=None,
+) -> str:
+    if not api_key:
+        raise ValueError('未配置 OpenAI API Key')
+    body = {
+        'model': model or DEFAULT_OPENAI_MODEL,
+        'input': prompt,
+        'instructions': 'Return a valid JSON object.',
+        'text': {'format': {'type': 'json_object'}},
+        'max_output_tokens': max_output_tokens,
+        'store': False,
+        'service_tier': 'default',
+    }
+    try:
+        response = requests.post(
+            f'{OPENAI_API_BASE_URL}/responses',
+            headers={'Authorization': f'Bearer {api_key}'},
+            json=body,
+            timeout=timeout,
+        )
+    except requests.RequestException as exc:
+        raise RuntimeError(f'OpenAI 请求失败：{exc}') from exc
+    payload = _openai_response_object(response)
+    if on_usage is not None:
+        on_usage(payload)
+    if payload.get('status') != 'completed':
+        details = payload.get('incomplete_details') or payload.get('error') or {}
+        reason = details.get('reason') or details.get('code') or payload.get('status') or 'unknown'
+        raise RuntimeError(f'OpenAI 未完成生成（{reason}）')
+    text = []
+    for item in payload.get('output') or []:
+        if item.get('type') != 'message':
+            continue
+        for part in item.get('content') or []:
+            if part.get('type') == 'refusal':
+                raise RuntimeError('OpenAI 拒绝生成此内容')
+            if part.get('type') == 'output_text':
+                text.append(part.get('text') or '')
+    result = ''.join(text).strip()
+    if not result:
+        raise RuntimeError('OpenAI 未返回内容')
+    return result
+
+
+def _openai_response_object(response) -> Dict[str, Any]:
+    if response.status_code >= 400:
+        raise RuntimeError(f'OpenAI 请求失败（HTTP {response.status_code}）')
+    try:
+        payload = response.json()
+    except ValueError as exc:
+        raise RuntimeError('OpenAI 返回了无效 JSON') from exc
+    if not isinstance(payload, dict):
+        raise RuntimeError('OpenAI 返回了无效响应')
+    return payload
+
+
 def call_structured_model(
     *,
     provider: str,
@@ -296,8 +363,17 @@ def call_structured_model(
     gemini_socks5: Optional[Dict[str, Any]] = None,
     thinking_budget: Optional[int] = None,
     gemini_hydrogen: Optional[Dict[str, Any]] = None,
+    on_openai_usage=None,
 ) -> str:
     provider_name = str(provider or '').strip().lower()
+    if provider_name == PROVIDER_OPENAI:
+        return call_openai(
+            api_key=api_key,
+            model=model,
+            prompt=prompt,
+            max_output_tokens=max_output_tokens,
+            on_usage=on_openai_usage,
+        )
     if provider_name == PROVIDER_DEEPSEEK:
         return call_deepseek(
             api_key=api_key,
@@ -419,6 +495,24 @@ def list_deepseek_models(
             err = str((payload.get('error') or {}).get('message') or '')
         raise RuntimeError(err or f'DeepSeek 读取模型失败（HTTP {response.status_code}）')
 
+    return _parse_model_list(payload)
+
+
+def list_openai_models(api_key: str) -> List[Dict[str, Any]]:
+    if not api_key:
+        raise ValueError('未配置 OpenAI API Key')
+    try:
+        response = requests.get(
+            f'{OPENAI_API_BASE_URL}/models',
+            headers={'Authorization': f'Bearer {api_key}'},
+            timeout=45,
+        )
+    except requests.RequestException as exc:
+        raise RuntimeError(f'OpenAI 读取模型失败：{exc}') from exc
+    return _parse_model_list(_openai_response_object(response))
+
+
+def _parse_model_list(payload: Any) -> List[Dict[str, Any]]:
     models: List[Dict[str, Any]] = []
     raw_models = payload.get('data') if isinstance(payload, dict) else None
     if isinstance(raw_models, list):
@@ -460,6 +554,8 @@ def list_available_models(settings: Dict[str, Any], provider: Optional[str] = No
             api_key=str(settings.get('deepseek_api_key') or ''),
             base_url=str(settings.get('deepseek_base_url') or ''),
         )
+    elif provider_name == PROVIDER_OPENAI:
+        models = list_openai_models(str(settings.get('openai_api_key') or ''))
     else:
         raise ValueError(f'不支持的 AI 提供商: {provider_name}')
     return {
@@ -472,6 +568,7 @@ def list_available_models(settings: Dict[str, Any], provider: Optional[str] = No
 
 def test_provider_connection(settings: Dict[str, Any], provider: Optional[str] = None) -> Dict[str, Any]:
     provider_name = str(provider or settings.get('provider') or PROVIDER_GEMINI).strip().lower()
+    model = str(settings.get('model') or '').strip() or DEFAULT_MODELS.get(provider_name, '')
     is_hydrogen = False
     prompt = (
         'Return only JSON object {"ok":true,"provider":"'
@@ -488,7 +585,6 @@ def test_provider_connection(settings: Dict[str, Any], provider: Optional[str] =
     }
     if provider_name == PROVIDER_GEMINI:
         api_key = str(settings.get('gemini_api_key') or '')
-        model = str(settings.get('model') or '')
         is_hydrogen = model.lower() == GEMINI_HYDROGEN_MODEL
         text = call_gemini(
             api_key=api_key,
@@ -505,7 +601,6 @@ def test_provider_connection(settings: Dict[str, Any], provider: Optional[str] =
         )
     elif provider_name == PROVIDER_DEEPSEEK:
         api_key = str(settings.get('deepseek_api_key') or '')
-        model = str(settings.get('model') or '')
         text = call_deepseek(
             api_key=api_key,
             model=model,
@@ -515,6 +610,15 @@ def test_provider_connection(settings: Dict[str, Any], provider: Optional[str] =
             base_url=str(settings.get('deepseek_base_url') or ''),
             timeout=45,
         )
+    elif provider_name == PROVIDER_OPENAI:
+        text = call_openai(
+            api_key=str(settings.get('openai_api_key') or ''),
+            model=model,
+            prompt=prompt,
+            max_output_tokens=1024,
+            timeout=45,
+            on_usage=settings.get('on_openai_usage'),
+        )
     else:
         raise ValueError(f'不支持的 AI 提供商: {provider_name}')
 
@@ -522,8 +626,9 @@ def test_provider_connection(settings: Dict[str, Any], provider: Optional[str] =
         parsed = json.loads(text)
     except Exception:
         parsed = {'raw': text}
-    if is_hydrogen and (
+    if (is_hydrogen or provider_name == PROVIDER_OPENAI) and (
         not isinstance(parsed, dict) or parsed.get('ok') is not True or parsed.get('provider') != provider_name
     ):
-        raise RuntimeError('Gemini Hydrogen 未返回预期的连接测试 JSON')
-    return {'success': True, 'provider': provider_name, 'model': settings.get('model'), 'response': parsed}
+        label = 'Gemini Hydrogen' if is_hydrogen else 'OpenAI'
+        raise RuntimeError(f'{label} 未返回预期的连接测试 JSON')
+    return {'success': True, 'provider': provider_name, 'model': model, 'response': parsed}

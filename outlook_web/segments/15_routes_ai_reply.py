@@ -1,10 +1,12 @@
 from __future__ import annotations
 
 import json
+import sqlite3
 from concurrent.futures import ThreadPoolExecutor
 from typing import Any, Dict, List, Optional
 
-from outlook_web.ai.constants import CONTEXT_SCOPE_CURRENT, CONTEXT_SCOPES, PROVIDERS
+from outlook_web.ai.billing import record_openai_usage, summarize_openai_usage
+from outlook_web.ai.constants import CONTEXT_SCOPE_CURRENT, CONTEXT_SCOPES, DEFAULT_OPENAI_MODEL, PROVIDERS
 from outlook_web.ai.db import (
     bump_knowledge_revision,
     ensure_ai_schema,
@@ -87,10 +89,26 @@ def enqueue_inbox_mail_precheck(
 
 
 def _load_ai_settings() -> Dict[str, Any]:
-    return get_ai_reply_settings(
+    settings = get_ai_reply_settings(
         get_setting=get_setting,
         get_setting_decrypted=get_setting_decrypted,
     )
+    settings['on_openai_usage'] = _record_ai_openai_usage
+    return settings
+
+
+def _record_ai_openai_usage(response: Dict[str, Any]) -> None:
+    try:
+        record_openai_usage(get_db(), response)
+    except sqlite3.Error:
+        app.logger.exception('Failed to record OpenAI API usage')
+
+
+@app.route('/api/ai/billing', methods=['GET'])
+@login_required
+def api_ai_billing():
+    _ensure_ai_tables()
+    return jsonify({'success': True, 'models': summarize_openai_usage(get_db())})
 
 
 def _json_list_field(value: Any) -> str:
@@ -149,18 +167,23 @@ def ai_admin_page():
     _ensure_ai_tables()
     return render_template(
         'ai_admin.html',
+        openai_default_model=DEFAULT_OPENAI_MODEL,
         frontend_asset_hash=compute_static_assets_hash(('js/ai_admin.js',)),
     )
 
 
 def _apply_ai_settings_overrides(settings: Dict[str, Any], data: Dict[str, Any]) -> Dict[str, Any]:
     """Apply temporary UI overrides for test / list-models without saving."""
-    if data.get('model'):
-        settings['model'] = str(data.get('model')).strip()
+    if 'model' in data:
+        settings['model'] = str(data.get('model') or '').strip()
+    elif data.get('provider') and data['provider'] != settings.get('provider'):
+        settings['model'] = ''
     if data.get('gemini_api_key'):
         settings['gemini_api_key'] = str(data.get('gemini_api_key')).strip()
     if data.get('deepseek_api_key'):
         settings['deepseek_api_key'] = str(data.get('deepseek_api_key')).strip()
+    if data.get('openai_api_key'):
+        settings['openai_api_key'] = str(data.get('openai_api_key')).strip()
     if data.get('gemini_base_url') is not None:
         settings['gemini_base_url'] = str(data.get('gemini_base_url') or '').strip()
     if data.get('deepseek_base_url') is not None:
@@ -852,12 +875,11 @@ def api_ai_status():
     """Lightweight status for compose toolbar."""
     _ensure_ai_tables()
     settings = public_ai_reply_settings(_load_ai_settings())
+    provider = settings.get('provider')
     ready = bool(
         settings.get('enabled')
-        and (
-            (settings.get('provider') == 'gemini' and settings.get('gemini_api_key_configured'))
-            or (settings.get('provider') == 'deepseek' and settings.get('deepseek_api_key_configured'))
-        )
+        and provider in PROVIDERS
+        and settings.get(f'{provider}_api_key_configured')
     )
     return jsonify({
         'success': True,
