@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>AI 模型定价</title>
+    <link rel="icon" href="{{ url_for('favicon') }}" type="image/svg+xml">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/ai_admin.css', v=frontend_asset_hash) }}">
+    <script defer src="{{ url_for('static', filename='js/ai_pricing.js', v=frontend_asset_hash) }}"></script>
+</head>
+<body>
+    <main class="ai-shell">
+        <header class="ai-header">
+            <div>
+                <h1>AI 模型定价</h1>
+                <p>公开价目表快照 · {{ catalog.as_of }} · USD</p>
+            </div>
+            <a class="btn" href="{{ url_for('ai_admin_page') }}">返回 AI 管理</a>
+        </header>
+
+        <nav class="ai-tabs" aria-label="供应商">
+            {% for key, entry in catalog.providers.items() %}
+                <a class="ai-tab pricing-link{% if key == provider %} active{% endif %}"
+                   href="{{ url_for('ai_pricing_page', provider=key) }}"{% if key == provider %} aria-current="page"{% endif %}>{{ entry.name }}</a>
+            {% endfor %}
+        </nav>
+
+        <section class="ai-panel active pricing-panel">
+            <div class="pricing-toolbar">
+                <label>
+                    搜索模型或费率
+                    <input type="search" id="pricingSearch" autocomplete="off" placeholder="模型 ID、Batch、缓存等">
+                </label>
+                <a href="{{ pricing.source }}" target="_blank" rel="noopener noreferrer">{{ pricing.name }} 官方价目表</a>
+            </div>
+            <ul class="pricing-notes hint">
+                {% for note in pricing.notes %}<li>{{ note }}</li>{% endfor %}
+            </ul>
+            <p id="pricingEmpty" role="status" hidden>没有匹配的模型或费率。</p>
+
+            {% for section in pricing.sections %}
+                <details class="pricing-section" data-pricing-section{% if loop.first %} open{% endif %}>
+                    <summary>
+                        {{ section.title }}
+                        {% if section.id %}<code>{{ section.id }}</code>{% endif %}
+                    </summary>
+                    {% if section.aliases and (section.aliases | reject('equalto', section.id) | list) %}
+                        <p class="hint">型号 {{ section.aliases | join(' · ') }}</p>
+                    {% endif %}
+                    {% for price_table in section.tables %}
+                        <div class="pricing-table-wrap" data-pricing-table>
+                            <table class="table pricing-table">
+                                <caption>{{ price_table.label }}{% if price_table.unit %}<span>{{ price_table.unit }}</span>{% endif %}</caption>
+                                <thead><tr>{% for column in price_table.headers %}<th scope="col">{{ column }}</th>{% endfor %}</tr></thead>
+                                <tbody>
+                                    {% for row in price_table.rows %}
+                                        <tr>{% for cell in row %}<td>{{ cell }}</td>{% endfor %}</tr>
+                                    {% endfor %}
+                                </tbody>
+                            </table>
+                        </div>
+                    {% endfor %}
+                </details>
+            {% endfor %}
+        </section>
+    </main>
+</body>
+</html>

@@ -73,6 +73,38 @@ body {
     color: #fff;
 }
 
+.pricing-link { text-decoration: none; }
+
+.pricing-toolbar {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 12px 24px;
+    align-items: end;
+    justify-content: space-between;
+}
+
+.pricing-toolbar label { display: grid; gap: 6px; flex: 1 1 220px; max-width: 520px; }
+
+.pricing-toolbar input {
+    width: 100%;
+    padding: 9px 12px;
+    border: 1px solid var(--ai-border);
+    border-radius: 8px;
+    font: inherit;
+}
+
+.pricing-toolbar a { margin-bottom: 9px; }
+
+.pricing-notes { padding-inline-start: 20px; line-height: 1.55; }
+.pricing-section { border-top: 1px solid var(--ai-border); }
+.pricing-section summary { padding: 14px 0; cursor: pointer; font-weight: 600; }
+.pricing-section summary code { margin-inline-start: 6px; color: var(--ai-muted); font-weight: 400; overflow-wrap: anywhere; }
+.pricing-table-wrap { overflow-x: auto; margin-bottom: 16px; }
+.pricing-table caption { text-align: start; padding: 8px 0; font-weight: 600; }
+.pricing-table caption span { display: block; margin-top: 4px; color: var(--ai-muted); font-size: 0.85rem; font-weight: 400; }
+.pricing-table td { vertical-align: top; font-variant-numeric: tabular-nums; }
+.pricing-table td:first-child { min-width: 135px; }
+
 .ai-panel {
     display: none;
     background: var(--ai-surface);

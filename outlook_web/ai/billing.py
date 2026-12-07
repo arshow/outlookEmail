@@ -1,36 +1,11 @@
 """Capture provider token usage and estimate USD costs at recorded rates."""
 
-import re
 from datetime import datetime, timezone
 from decimal import Decimal, InvalidOperation
 from uuid import uuid4
 
 from outlook_web.ai.constants import PROVIDERS
-
-# USD per million tokens, in thousandths for integer nanodollars per token.
-# Order: uncached input, cache read, cache write, output.
-_STANDARD = {
-    'openai': {
-        'gpt-6-luna': (100, 10, 125, 500),
-        'gpt-6-sol': (2000, 200, 2500, 10000),
-        'gpt-6-astra': (10000, 1000, 12500, 50000),
-        'gpt-6.2-sol': (2000, 100, 2500, 10000),
-        'gpt-6.2-astra': (8000, 400, 10000, 40000),
-        'gpt-5-mini': (250, 25, None, 2000),
-        'gpt-5.4-mini': (750, 75, None, 4500),
-    },
-    'gemini': {
-        'gemini-2.5-flash': (300, 30, None, 2500),
-        'gemini-4-hydrogen': (1500, 75, None, 7500),
-        'gemini-3.8-flash': (750, 75, None, 3750),
-    },
-    # Peak rates are used for estimates, since the provider's holiday calendar affects invoices.
-    'deepseek': {
-        'deepseek-flash': (300, 6, None, 1200),
-        'deepseek-v4-pro': (1320, 44, None, 3960),
-    },
-}
-_LUNA_FAMILY = {'gpt-6-luna', 'gpt-6-sol', 'gpt-6-astra'}
+from outlook_web.ai.pricing import standard_token_rates
 _RATE_FIELDS = ('input_rate', 'cached_rate', 'cache_write_rate', 'output_rate')
 _CUSTOM_RATE_SCALE = 1_000_000  # USD per million tokens to picodollars per token.
 
@@ -117,25 +92,9 @@ def _usage_values(provider, model, response):
 
 
 def _standard_rates(provider, model, input_tokens, response):
-    if provider == 'openai':
-        if response.get('service_tier', 'default') != 'default':
-            return None
-        model = re.sub(r'-\d{4}-\d{2}-\d{2}$', '', model)
-    if provider == 'deepseek':
-        model = {
-            'deepseek-v4.1-flash-1017': 'deepseek-flash',
-            'deepseek-v4-pro-0813': 'deepseek-v4-pro',
-            'deepseek-v4-flash': 'deepseek-flash',
-        }.get(model.lower(), model)
-    rates = _STANDARD[provider].get(model)
-    if rates is None:
+    if provider == 'openai' and response.get('service_tier', 'default') != 'default':
         return None
-    if provider == 'openai' and model in _LUNA_FAMILY and input_tokens > 272_000:
-        uncached, read, write, output = rates
-        return uncached * 2, read * 2, write * 2, output * 3 // 2
-    if provider == 'gemini' and model == 'gemini-3.8-flash' and datetime.now(timezone.utc).year >= 2027:
-        return tuple(rate * 2 if rate is not None else None for rate in rates)
-    return rates
+    return standard_token_rates(provider, model, input_tokens, pricing_date=datetime.now(timezone.utc).date())
 
 
 def record_model_usage(db, provider, requested_model, response, official):

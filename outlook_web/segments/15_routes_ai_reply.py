@@ -5,6 +5,8 @@ import sqlite3
 from concurrent.futures import ThreadPoolExecutor
 from typing import Any, Dict, List, Optional
 
+from flask import abort
+
 from outlook_web.ai.billing import list_model_rates, record_model_usage, save_model_rates, summarize_model_usage
 from outlook_web.ai.constants import CONTEXT_SCOPE_CURRENT, CONTEXT_SCOPES, DEFAULT_OPENAI_MODEL, PROVIDERS
 from outlook_web.ai.db import (
@@ -24,6 +26,7 @@ from outlook_web.ai.precheck import (
     normalize_precheck_folder,
     process_inbox_precheck_item,
 )
+from outlook_web.ai.pricing import pricing_catalog
 from outlook_web.ai.service import analyze_email, refine_reply, translate_email_to_zh
 from outlook_web.ai.settings import (
     admin_ai_reply_settings,
@@ -188,6 +191,22 @@ def ai_admin_page():
         openai_default_model=DEFAULT_OPENAI_MODEL,
         openai_model_efforts=OPENAI_MODEL_EFFORTS,
         frontend_asset_hash=compute_static_assets_hash(('css/ai_admin.css', 'js/ai_admin.js')),
+    )
+
+
+@app.route('/ai/pricing')
+@login_required
+def ai_pricing_page():
+    catalog = pricing_catalog()
+    provider = request.args.get('provider', 'openai')
+    if provider not in catalog['providers']:
+        abort(404)
+    return render_template(
+        'ai_pricing.html',
+        catalog=catalog,
+        provider=provider,
+        pricing=catalog['providers'][provider],
+        frontend_asset_hash=compute_static_assets_hash(('css/ai_admin.css', 'js/ai_pricing.js')),
     )
 
 

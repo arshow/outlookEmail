@@ -77,6 +77,7 @@ class AiReplyTestCase(unittest.TestCase):
 
         response = self.client.get('/ai')
         self.assertEqual(response.status_code, 200)
+        self.assertIn(b'/ai/pricing', response.data)
         self.assertIn(b'AI', response.data)
         self.assertIn(b'clef-flash', response.data)
         self.assertIn(b'testClefBtn', response.data)
@@ -84,6 +85,41 @@ class AiReplyTestCase(unittest.TestCase):
         self.assertIn(b'type="text" id="openaiApiKey"', response.data)
         self.assertIn(b'openaiBaseUrl', response.data)
         self.assertIn(b'openaiRemark', response.data)
+
+    def test_pricing_catalog_pages_and_standard_estimator(self):
+        from datetime import date
+        from outlook_web.ai.pricing import pricing_catalog, standard_token_rates
+
+        self.assertIn(self.app.test_client().get('/ai/pricing').status_code, (302, 401))
+        self.assertEqual(self.client.get('/ai/pricing?provider=unknown').status_code, 404)
+        models = {
+            'openai': (b'gpt-6-luna', b'text-embedding-3-large', b'Ultrafast'),
+            'gemini': (b'gemini-4-hydrogen', b'gemini-embedding-2', b'gemini-3.5-transcribe'),
+            'deepseek': (b'deepseek-flash', b'deepseek-v4-pro', b'$0.225'),
+        }
+        catalog = pricing_catalog()
+        for provider, names in models.items():
+            with self.subTest(provider=provider):
+                response = self.client.get('/ai/pricing', query_string={'provider': provider})
+                self.assertEqual(response.status_code, 200)
+                for name in names:
+                    self.assertIn(name, response.data)
+                for group in catalog['providers'][provider]['sections']:
+                    for table in group['tables']:
+                        self.assertTrue(table['rows'])
+                        self.assertTrue(all(len(row) == len(table['headers']) for row in table['rows']))
+        now = date(2026, 12, 7)
+        self.assertEqual(standard_token_rates('openai', 'gpt-6.2-sol', 275000, pricing_date=now),
+                         (4000, 200, 5000, 15000))
+        self.assertEqual(standard_token_rates('openai', 'gpt-5.6-luna', 2000, pricing_date=now),
+                         (200, 20, 250, 1200))
+        self.assertEqual(standard_token_rates('gemini', 'gemini-3.6-flash', 1000, pricing_date=now),
+                         (750, 75, None, 3750))
+        self.assertEqual(standard_token_rates('gemini', 'gemini-3.6-flash', 1000, pricing_date=date(2027, 1, 1)),
+                         (1500, 150, None, 7500))
+        self.assertEqual(standard_token_rates('deepseek', 'deepseek-flash', 1000, pricing_date=now),
+                         (300, 6, None, 1200))
+        self.assertIsNone(standard_token_rates('openai', 'gpt-image-2', 1000, pricing_date=now))
 
     def test_openai_endpoint_and_remark_are_saved_and_used(self):
         endpoint = '/api/ai/settings'

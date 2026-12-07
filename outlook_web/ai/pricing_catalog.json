@@ -1,0 +1,2408 @@
+{
+  "as_of": "2026-12-07",
+  "providers": {
+    "openai": {
+      "name": "OpenAI",
+      "source": "https://developers.openai.com/api/docs/pricing",
+      "notes": [
+        "文本价表以 272K 输入 Token 区分长短上下文。",
+        "符合条件的 GPT‑6.2 Astra、GPT‑6.2 Sol、GPT‑6.1 Terra 和 GPT‑6 Luna 后台任务，2 小时档较 Standard 低 30%，8 小时档低 40%。",
+        "适用的数据驻留与 FedRAMP 端点加收 10%；Private Inference 加收 40%。专项模型优惠和使用资格以官方页面为准。",
+        "图像缓存折扣有端点限制；图像单张价格随尺寸、质量而变化。微调培训仅对已有资格的用户开放。"
+      ],
+      "sections": [
+        {
+          "title": "文本模型",
+          "tables": [
+            {
+              "label": "标准 · 长短上下文",
+              "unit": "USD / 百万 Token，另标单位除外",
+              "headers": [
+                "Model",
+                "Short context input",
+                "Short context output",
+                "Short context cached input",
+                "Short context 30m write",
+                "Short context 12h write",
+                "Long context input",
+                "Long context output",
+                "Long context cached input",
+                "Long context 30m write",
+                "Long context 12h write"
+              ],
+              "rows": [
+                ["gpt-6.2-astra", "$8.00", "$40.00", "$0.40", "$10.00", "$20.00", "$16.00", "$60.00", "$0.80", "$20.00", "$40.00"],
+                ["gpt-6.2-sol", "$2.00", "$10.00", "$0.10", "$2.50", "$5.00", "$4.00", "$15.00", "$0.20", "$5.00", "$10.00"],
+                ["gpt-6-astra", "$10.00", "$50.00", "$1.00", "$12.50", "$25.00", "$20.00", "$75.00", "$2.00", "$25.00", "$50.00"],
+                ["gpt-6.1-sol", "$2.00", "$10.00", "$0.10", "$2.50", "$5.00", "$4.00", "$15.00", "$0.20", "$5.00", "$10.00"],
+                ["gpt-6.1-terra", "$1.00", "$5.00", "$0.05", "$1.25", "$2.50", "$2.00", "$7.50", "$0.10", "$2.50", "$5.00"],
+                ["gpt-6-luna", "$0.10", "$0.50", "$0.01", "$0.125", "$0.25", "$0.20", "$0.75", "$0.02", "$0.25", "$0.50"],
+                ["gpt-6-sol", "$2.00", "$10.00", "$0.20", "$2.50", "$5.00", "$4.00", "$15.00", "$0.40", "$5.00", "$10.00"],
+                ["gpt-5.6-sol", "$5.00", "$30.00", "$0.50", "$6.25", "$12.50", "$10.00", "$45.00", "$1.00", "$12.50", "$25.00"],
+                ["gpt-5.6-terra", "$2.00", "$12.00", "$0.20", "$2.50", "$5.00", "$4.00", "$18.00", "$0.40", "$5.00", "$10.00"],
+                ["gpt-5.6-luna", "$0.20", "$1.20", "$0.02", "$0.25", "$0.50", "$0.40", "$1.80", "$0.04", "$0.50", "$1.00"],
+                ["gpt-5.5 (<272K context length)", "$5.00", "$30.00", "$0.50", "-", "-", "$10.00", "$45.00", "$1.00", "-", "-"],
+                ["gpt-5.5-pro (<272K context length)", "$30.00", "$180.00", "-", "-", "-", "$60.00", "$270.00", "-", "-", "-"],
+                ["gpt-5.4 (<272K context length)", "$2.50", "$15.00", "$0.25", "-", "-", "$5.00", "$22.50", "$0.50", "-", "-"],
+                ["gpt-5.4-pro (<272K context length)", "$30.00", "$180.00", "-", "-", "-", "$60.00", "$270.00", "-", "-", "-"]
+              ]
+            },
+            {
+              "label": "标准",
+              "unit": "USD / 百万 Token，另标单位除外",
+              "headers": [
+                "Model",
+                "Input",
+                "Output",
+                "Cached input"
+              ],
+              "rows": [
+                ["gpt-5.4-mini", "$0.75", "$4.50", "$0.075"],
+                ["gpt-5.4-nano", "$0.20", "$1.25", "$0.02"],
+                ["gpt-5.2", "$1.75", "$14.00", "$0.175"],
+                ["gpt-5.2-pro", "$21.00", "$168.00", "-"],
+                ["gpt-5.1", "$1.25", "$10.00", "$0.125"],
+                ["gpt-5", "$1.25", "$10.00", "$0.125"],
+                ["gpt-5-mini", "$0.25", "$2.00", "$0.025"],
+                ["gpt-5-nano", "$0.05", "$0.40", "$0.005"],
+                ["gpt-5-pro", "$15.00", "$120.00", "-"],
+                ["gpt-4.1", "$2.00", "$8.00", "$0.50"],
+                ["gpt-4.1-mini", "$0.40", "$1.60", "$0.10"],
+                ["gpt-4o", "$2.50", "$10.00", "$1.25"],
+                ["gpt-4o-mini", "$0.15", "$0.60", "$0.075"],
+                ["o3-pro", "$20.00", "$80.00", "-"],
+                ["o3", "$2.00", "$8.00", "$0.50"]
+              ]
+            },
+            {
+              "label": "Batch · 长短上下文",
+              "unit": "USD / 百万 Token，另标单位除外",
+              "headers": [
+                "Model",
+                "Short context input",
+                "Short context output",
+                "Short context cached input",
+                "Short context 30m write",
+                "Short context 12h write",
+                "Long context input",
+                "Long context output",
+                "Long context cached input",
+                "Long context 30m write",
+                "Long context 12h write"
+              ],
+              "rows": [
+                ["gpt-6.2-astra", "$4.00", "$20.00", "$0.20", "$5.00", "$10.00", "$8.00", "$30.00", "$0.40", "$10.00", "$20.00"],
+                ["gpt-6.2-sol", "$1.00", "$5.00", "$0.05", "$1.25", "$2.50", "$2.00", "$7.50", "$0.10", "$2.50", "$5.00"],
+                ["gpt-6-astra", "$5.00", "$25.00", "$0.50", "$6.25", "$12.50", "$10.00", "$37.50", "$1.00", "$12.50", "$25.00"],
+                ["gpt-6.1-sol", "$1.00", "$5.00", "$0.05", "$1.25", "$2.50", "$2.00", "$7.50", "$0.10", "$2.50", "$5.00"],
+                ["gpt-6.1-terra", "$0.50", "$2.50", "$0.025", "$0.625", "$1.25", "$1.00", "$3.75", "$0.05", "$1.25", "$2.50"],
+                ["gpt-6-luna", "$0.05", "$0.25", "$0.005", "$0.0625", "$0.125", "$0.10", "$0.375", "$0.01", "$0.125", "$0.25"],
+                ["gpt-6-sol", "$1.00", "$5.00", "$0.10", "$1.25", "$2.50", "$2.00", "$7.50", "$0.20", "$2.50", "$5.00"],
+                ["gpt-5.6-sol", "$2.50", "$15.00", "$0.25", "$3.125", "$6.25", "$5.00", "$22.50", "$0.50", "$6.25", "$12.50"],
+                ["gpt-5.6-terra", "$1.00", "$6.00", "$0.10", "$1.25", "$2.50", "$2.00", "$9.00", "$0.20", "$2.50", "$5.00"],
+                ["gpt-5.6-luna", "$0.10", "$0.60", "$0.01", "$0.125", "$0.25", "$0.20", "$0.90", "$0.02", "$0.25", "$0.50"],
+                ["gpt-5.5 (<272K context length)", "$2.50", "$15.00", "$0.25", "-", "-", "$5.00", "$22.50", "$0.50", "-", "-"],
+                ["gpt-5.5-pro (<272K context length)", "$15.00", "$90.00", "-", "-", "-", "-", "-", "-", "-", "-"],
+                ["gpt-5.4 (<272K context length)", "$1.25", "$7.50", "$0.13", "-", "-", "$2.50", "$11.25", "$0.25", "-", "-"],
+                ["gpt-5.4-pro (<272K context length)", "$15.00", "$90.00", "-", "-", "-", "$30.00", "$135.00", "-", "-", "-"]
+              ]
+            },
+            {
+              "label": "Batch",
+              "unit": "USD / 百万 Token，另标单位除外",
+              "headers": [
+                "Model",
+                "Input",
+                "Output",
+                "Cached input"
+              ],
+              "rows": [
+                ["gpt-5.4-mini", "$0.375", "$2.25", "$0.0375"],
+                ["gpt-5.4-nano", "$0.10", "$0.625", "$0.01"],
+                ["gpt-5.2", "$0.875", "$7.00", "$0.0875"],
+                ["gpt-5.2-pro", "$10.50", "$84.00", "-"],
+                ["gpt-5.1", "$0.625", "$5.00", "$0.0625"],
+                ["gpt-5", "$0.625", "$5.00", "$0.0625"],
+                ["gpt-5-mini", "$0.125", "$1.00", "$0.0125"],
+                ["gpt-5-nano", "$0.025", "$0.20", "$0.0025"],
+                ["gpt-5-pro", "$7.50", "$60.00", "-"],
+                ["gpt-4.1", "$1.00", "$4.00", "-"],
+                ["gpt-4.1-mini", "$0.20", "$0.80", "-"],
+                ["gpt-4o", "$1.25", "$5.00", "-"],
+                ["gpt-4o-mini", "$0.075", "$0.30", "-"],
+                ["o3-pro", "$10.00", "$40.00", "-"],
+                ["o3", "$1.00", "$4.00", "-"]
+              ]
+            },
+            {
+              "label": "Flex · 长短上下文",
+              "unit": "USD / 百万 Token，另标单位除外",
+              "headers": [
+                "Model",
+                "Short context input",
+                "Short context output",
+                "Short context cached input",
+                "Short context 30m write",
+                "Short context 12h write",
+                "Long context input",
+                "Long context output",
+                "Long context cached input",
+                "Long context 30m write",
+                "Long context 12h write"
+              ],
+              "rows": [
+                ["gpt-6-astra", "$5.00", "$25.00", "$0.50", "$6.25", "$12.50", "$10.00", "$37.50", "$1.00", "$12.50", "$25.00"],
+                ["gpt-6.1-sol", "$1.00", "$5.00", "$0.05", "$1.25", "$2.50", "$2.00", "$7.50", "$0.10", "$2.50", "$5.00"],
+                ["gpt-6.1-terra", "$0.50", "$2.50", "$0.025", "$0.625", "$1.25", "$1.00", "$3.75", "$0.05", "$1.25", "$2.50"],
+                ["gpt-6-luna", "$0.05", "$0.25", "$0.005", "$0.0625", "$0.125", "$0.10", "$0.375", "$0.01", "$0.125", "$0.25"],
+                ["gpt-6-sol", "$1.00", "$5.00", "$0.10", "$1.25", "$2.50", "$2.00", "$7.50", "$0.20", "$2.50", "$5.00"],
+                ["gpt-5.6-sol", "$2.50", "$15.00", "$0.25", "$3.125", "$6.25", "$5.00", "$22.50", "$0.50", "$6.25", "$12.50"],
+                ["gpt-5.6-terra", "$1.00", "$6.00", "$0.10", "$1.25", "$2.50", "$2.00", "$9.00", "$0.20", "$2.50", "$5.00"],
+                ["gpt-5.6-luna", "$0.10", "$0.60", "$0.01", "$0.125", "$0.25", "$0.20", "$0.90", "$0.02", "$0.25", "$0.50"],
+                ["gpt-5.5 (<272K context length)", "$2.50", "$15.00", "$0.25", "-", "-", "$5.00", "$22.50", "$0.50", "-", "-"],
+                ["gpt-5.5-pro (<272K context length)", "$15.00", "$90.00", "-", "-", "-", "-", "-", "-", "-", "-"],
+                ["gpt-5.4 (<272K context length)", "$1.25", "$7.50", "$0.13", "-", "-", "$2.50", "$11.25", "$0.25", "-", "-"],
+                ["gpt-5.4-pro (<272K context length)", "$15.00", "$90.00", "-", "-", "-", "$30.00", "$135.00", "-", "-", "-"]
+              ]
+            },
+            {
+              "label": "Flex",
+              "unit": "USD / 百万 Token，另标单位除外",
+              "headers": [
+                "Model",
+                "Input",
+                "Output",
+                "Cached input"
+              ],
+              "rows": [
+                ["gpt-5.4-mini", "$0.375", "$2.25", "$0.0375"],
+                ["gpt-5.4-nano", "$0.10", "$0.625", "$0.01"],
+                ["gpt-5.2", "$0.875", "$7.00", "$0.0875"],
+                ["gpt-5.1", "$0.625", "$5.00", "$0.0625"],
+                ["gpt-5", "$0.625", "$5.00", "$0.0625"],
+                ["gpt-5-mini", "$0.125", "$1.00", "$0.0125"],
+                ["gpt-5-nano", "$0.025", "$0.20", "$0.0025"],
+                ["o3", "$1.00", "$4.00", "$0.25"]
+              ]
+            },
+            {
+              "label": "Fast · 长短上下文",
+              "unit": "USD / 百万 Token，另标单位除外",
+              "headers": [
+                "Model",
+                "Short context input",
+                "Short context output",
+                "Short context cached input",
+                "Short context 30m write",
+                "Short context 12h write",
+                "Long context input",
+                "Long context output",
+                "Long context cached input",
+                "Long context 30m write",
+                "Long context 12h write"
+              ],
+              "rows": [
+                ["gpt-6.2-astra", "$16.00", "$80.00", "$0.80", "$20.00", "$40.00", "$32.00", "$120.00", "$1.60", "$40.00", "$80.00"],
+                ["gpt-6.2-sol", "$4.00", "$20.00", "$0.20", "$5.00", "$10.00", "$8.00", "$30.00", "$0.40", "$10.00", "$20.00"],
+                ["gpt-6-astra", "$20.00", "$100.00", "$2.00", "$25.00", "$50.00", "$40.00", "$150.00", "$4.00", "$50.00", "$100.00"],
+                ["gpt-6.1-sol", "$4.00", "$20.00", "$0.20", "$5.00", "$10.00", "$8.00", "$30.00", "$0.40", "$10.00", "$20.00"],
+                ["gpt-6.1-terra", "$2.00", "$10.00", "$0.10", "$2.50", "$5.00", "$4.00", "$15.00", "$0.20", "$5.00", "$10.00"],
+                ["gpt-6-luna", "$0.20", "$1.00", "$0.02", "$0.25", "$0.50", "$0.40", "$1.50", "$0.04", "$0.50", "$1.00"],
+                ["gpt-6-sol", "$4.00", "$20.00", "$0.40", "$5.00", "$10.00", "$8.00", "$30.00", "$0.80", "$10.00", "$20.00"],
+                ["gpt-5.6-sol", "$10.00", "$60.00", "$1.00", "$12.50", "$25.00", "$20.00", "$90.00", "$2.00", "$25.00", "$50.00"],
+                ["gpt-5.6-terra", "$4.00", "$24.00", "$0.40", "$5.00", "$10.00", "$8.00", "$36.00", "$0.80", "$10.00", "$20.00"],
+                ["gpt-5.6-luna", "$0.40", "$2.40", "$0.04", "$0.50", "$1.00", "$0.80", "$3.60", "$0.08", "$1.00", "$2.00"],
+                ["gpt-5.5 (<272K context length)", "$12.50", "$75.00", "$1.25", "-", "-", "-", "-", "-", "-", "-"],
+                ["gpt-5.4 (<272K context length)", "$5.00", "$30.00", "$0.50", "-", "-", "-", "-", "-", "-", "-"]
+              ]
+            },
+            {
+              "label": "Fast",
+              "unit": "USD / 百万 Token，另标单位除外",
+              "headers": [
+                "Model",
+                "Input",
+                "Output",
+                "Cached input"
+              ],
+              "rows": [
+                ["gpt-5.4-mini", "$1.50", "$9.00", "$0.15"],
+                ["gpt-5.2", "$3.50", "$28.00", "$0.35"],
+                ["gpt-5.1", "$2.50", "$20.00", "$0.25"],
+                ["gpt-5", "$2.50", "$20.00", "$0.25"],
+                ["gpt-5-mini", "$0.45", "$3.60", "$0.045"],
+                ["gpt-4.1", "$3.50", "$14.00", "$0.875"],
+                ["gpt-4.1-mini", "$0.70", "$2.80", "$0.175"],
+                ["gpt-4o", "$4.25", "$17.00", "$2.125"],
+                ["gpt-4o-mini", "$0.25", "$1.00", "$0.125"],
+                ["o3", "$3.50", "$14.00", "$0.875"]
+              ]
+            },
+            {
+              "label": "Ultrafast",
+              "unit": "USD / 百万 Token，另标单位除外",
+              "headers": [
+                "Model",
+                "Short context input",
+                "Short context output",
+                "Short context cached input",
+                "Short context 30m write",
+                "Short context 12h write",
+                "Long context input",
+                "Long context output",
+                "Long context cached input",
+                "Long context 30m write",
+                "Long context 12h write"
+              ],
+              "rows": [
+                ["gpt-6-astra", "$60.00", "$300.00", "$6.00", "$75.00", "$150.00", "$120.00", "$450.00", "$12.00", "$150.00", "$300.00"],
+                ["gpt-6.1-sol", "$12.00", "$60.00", "$0.60", "$15.00", "$30.00", "$24.00", "$90.00", "$1.20", "$30.00", "$60.00"]
+              ]
+            },
+            {
+              "label": "Ultrafast · 优惠价（至 2027-02-28，太平洋时间）",
+              "unit": "USD / 百万 Token，另标单位除外",
+              "headers": [
+                "Model",
+                "Short context input",
+                "Short context output",
+                "Short context cached input",
+                "Short context 30m write",
+                "Short context 12h write",
+                "Long context input",
+                "Long context output",
+                "Long context cached input",
+                "Long context 30m write",
+                "Long context 12h write"
+              ],
+              "rows": [
+                ["gpt-6.2-astra", "$24.00", "$120.00", "$1.20", "$30.00", "$60.00", "$48.00", "$180.00", "$2.40", "$60.00", "$120.00"],
+                ["gpt-6.2-sol", "$6.00", "$30.00", "$0.30", "$7.50", "$15.00", "$12.00", "$45.00", "$0.60", "$15.00", "$30.00"]
+              ]
+            },
+            {
+              "label": "Ultrafast · 目录价（自 2027-03-01，太平洋时间）",
+              "unit": "USD / 百万 Token，另标单位除外",
+              "headers": [
+                "Model",
+                "Short context input",
+                "Short context output",
+                "Short context cached input",
+                "Short context 30m write",
+                "Short context 12h write",
+                "Long context input",
+                "Long context output",
+                "Long context cached input",
+                "Long context 30m write",
+                "Long context 12h write"
+              ],
+              "rows": [
+                ["gpt-6.2-astra", "$48.00", "$240.00", "$2.40", "$60.00", "$120.00", "$96.00", "$360.00", "$4.80", "$120.00", "$240.00"],
+                ["gpt-6.2-sol", "$12.00", "$60.00", "$0.60", "$15.00", "$30.00", "$24.00", "$90.00", "$1.20", "$30.00", "$60.00"]
+              ]
+            }
+          ]
+        },
+        {
+          "title": "图像模型",
+          "tables": [
+            {
+              "label": "标准",
+              "unit": "USD / 百万 Token，另标单位除外",
+              "headers": [
+                "Model",
+                "Modality",
+                "Input",
+                "Output",
+                "Cached input"
+              ],
+              "rows": [
+                ["gpt-image-2.6-sunburst", "Image", "$8.00", "$30.00", "$2.00"],
+                ["gpt-image-2.6-sunburst", "Text", "$5.00", "-", "$1.25"],
+                ["gpt-image-2.6-flare", "Image", "$8.00", "$30.00", "$2.00"],
+                ["gpt-image-2.6-flare", "Text", "$5.00", "-", "$1.25"],
+                ["gpt-image-2.5-sunburst", "Image", "$8.00", "$30.00", "$2.00"],
+                ["gpt-image-2.5-sunburst", "Text", "$5.00", "-", "$1.25"],
+                ["gpt-image-2.5-flare", "Image", "$8.00", "$30.00", "$2.00"],
+                ["gpt-image-2.5-flare", "Text", "$5.00", "-", "$1.25"],
+                ["gpt-image-2", "Image", "$8.00", "$30.00", "$2.00"],
+                ["gpt-image-2", "Text", "$5.00", "-", "$1.25"]
+              ]
+            },
+            {
+              "label": "Batch",
+              "unit": "USD / 百万 Token，另标单位除外",
+              "headers": [
+                "Model",
+                "Modality",
+                "Input",
+                "Output",
+                "Cached input"
+              ],
+              "rows": [
+                ["gpt-image-2.6-sunburst", "Image", "$4.00", "$15.00", "$1.00"],
+                ["gpt-image-2.6-sunburst", "Text", "$2.50", "-", "$0.625"],
+                ["gpt-image-2.6-flare", "Image", "$4.00", "$15.00", "$1.00"],
+                ["gpt-image-2.6-flare", "Text", "$2.50", "-", "$0.625"],
+                ["gpt-image-2.5-sunburst", "Image", "$4.00", "$15.00", "$1.00"],
+                ["gpt-image-2.5-sunburst", "Text", "$2.50", "-", "$0.625"],
+                ["gpt-image-2.5-flare", "Image", "$4.00", "$15.00", "$1.00"],
+                ["gpt-image-2.5-flare", "Text", "$2.50", "-", "$0.625"],
+                ["gpt-image-2", "Image", "$4.00", "$15.00", "$1.00"],
+                ["gpt-image-2", "Text", "$2.50", "-", "$0.625"]
+              ]
+            }
+          ]
+        },
+        {
+          "title": "音频与实时模型",
+          "tables": [
+            {
+              "label": "GPT-Live",
+              "unit": "",
+              "headers": [
+                "Model",
+                "Active rate",
+                "Standby rate"
+              ],
+              "rows": [
+                ["gpt-live-1.1", "$0.05 / minute", "$0.02 / minute"],
+                ["gpt-live-1", "$0.05 / minute", "$0.02 / minute"]
+              ]
+            },
+            {
+              "label": "Realtime 与 Audio",
+              "unit": "USD / 百万 Token，另标单位除外",
+              "headers": [
+                "Model",
+                "Modality",
+                "Input",
+                "Output",
+                "Cached input"
+              ],
+              "rows": [
+                ["gpt-realtime-2.1", "Audio", "$32.00", "$64.00", "$0.40"],
+                ["gpt-realtime-2.1", "Text", "$4.00", "$24.00", "$0.40"],
+                ["gpt-realtime-2.1", "Image", "$5.00", "-", "$0.50"],
+                ["gpt-realtime-2.1-mini", "Audio", "$10.00", "$20.00", "$0.30"],
+                ["gpt-realtime-2.1-mini", "Text", "$0.60", "$2.40", "$0.06"],
+                ["gpt-realtime-2.1-mini", "Image", "$0.80", "-", "$0.08"],
+                ["gpt-realtime-2", "Audio", "$32.00", "$64.00", "$0.40"],
+                ["gpt-realtime-2", "Text", "$4.00", "$24.00", "$0.40"],
+                ["gpt-realtime-2", "Image", "$5.00", "-", "$0.50"],
+                ["gpt-realtime-1.5", "Audio", "$32.00", "$64.00", "$0.40"],
+                ["gpt-realtime-1.5", "Text", "$4.00", "$16.00", "$0.40"],
+                ["gpt-realtime-1.5", "Image", "$5.00", "-", "$0.50"],
+                ["gpt-realtime-mini", "Audio", "$10.00", "$20.00", "$0.30"],
+                ["gpt-realtime-mini", "Text", "$0.60", "$2.40", "$0.06"],
+                ["gpt-realtime-mini", "Image", "$0.80", "-", "$0.08"],
+                ["gpt-realtime", "Audio", "$32.00", "$64.00", "$0.40"],
+                ["gpt-realtime", "Text", "$4.00", "$16.00", "$0.40"],
+                ["gpt-realtime", "Image", "$5.00", "-", "$0.50"],
+                ["gpt-audio-1.5", "Audio", "$32.00", "$64.00", "-"],
+                ["gpt-audio-1.5", "Text", "$2.50", "$10.00", "-"],
+                ["gpt-audio-mini", "Audio", "$10.00", "$20.00", "-"],
+                ["gpt-audio-mini", "Text", "$0.60", "$2.40", "-"],
+                ["gpt-audio", "Audio", "$32.00", "$64.00", "-"],
+                ["gpt-audio", "Text", "$2.50", "$10.00", "-"],
+                ["gpt-4o-mini-tts", "Audio", "-", "$12.00", "-"],
+                ["gpt-4o-mini-tts", "Text", "$0.60", "-", "-"],
+                ["tts-1", "Text", "$15.00 / 1M characters", "-", "-"],
+                ["tts-1-hd", "Text", "$30.00 / 1M characters", "-", "-"]
+              ]
+            },
+            {
+              "label": "转录与实时翻译",
+              "unit": "USD / 百万 Token，另标单位除外",
+              "headers": [
+                "Model",
+                "Use case",
+                "Input",
+                "Output",
+                "Estimated cost"
+              ],
+              "rows": [
+                ["gpt-realtime-translate", "Live translation", "-", "-", "$0.034 / minute"],
+                ["gpt-live-transcribe", "Live transcription", "-", "-", "$0.017 / minute"],
+                ["gpt-realtime-whisper", "Live transcription", "-", "-", "$0.017 / minute"],
+                ["gpt-transcribe", "Transcription", "-", "-", "$0.0045 / minute"],
+                ["gpt-4o-transcribe", "Transcription", "$2.50", "$10.00", "$0.006 / minute"],
+                ["gpt-4o-mini-transcribe", "Transcription", "$1.25", "$5.00", "$0.003 / minute"],
+                ["gpt-4o-transcribe-diarize", "Transcription + diarization", "$2.50", "$10.00", "$0.006 / minute"],
+                ["Whisper", "Transcription", "-", "-", "$0.006 / minute"]
+              ]
+            }
+          ]
+        },
+        {
+          "title": "专业模型、嵌入与内容审核",
+          "tables": [
+            {
+              "label": "标准",
+              "unit": "USD / 百万 Token，另标单位除外",
+              "headers": [
+                "Category",
+                "Model",
+                "Input",
+                "Output",
+                "Cached input",
+                "30m write",
+                "12h write"
+              ],
+              "rows": [
+                ["Cyber — Trusted Access: Daybreak", "gpt-6-cyber (short context)", "$20.00", "$100.00", "$2.00", "$25.00", "$50.00"],
+                ["Cyber — Trusted Access: Daybreak", "gpt-6-cyber (long context)", "$40.00", "$150.00", "$4.00", "$50.00", "$100.00"],
+                ["Cyber — Trusted Access: Daybreak", "gpt-5.6-cyber (short context)", "$12.50", "$75.00", "$1.25", "$15.625", "$31.25"],
+                ["Cyber — Trusted Access: Daybreak", "gpt-5.6-cyber (long context)", "-", "-", "-", "-", "-"],
+                ["Cyber — Trusted Access: Daybreak", "gpt-5.5-cyber-preview (short context)", "$12.50", "$75.00", "$1.25", "-", "-"],
+                ["Cyber — Trusted Access: Daybreak", "gpt-5.5-cyber-preview (long context)", "-", "-", "-", "-", "-"],
+                ["Life Sciences — Trusted Access: Rosalind", "gpt-6-rosalind (short context)", "$10.00", "$50.00", "$1.00", "$12.50", "$25.00"],
+                ["Life Sciences — Trusted Access: Rosalind", "gpt-6-rosalind (long context)", "$20.00", "$75.00", "$2.00", "$25.00", "$50.00"],
+                ["Life Sciences — Trusted Access: Rosalind", "gpt-rosalind-research (short context)", "$5.00", "$25.00", "$0.50", "-", "-"],
+                ["Life Sciences — Trusted Access: Rosalind", "gpt-rosalind-research (long context)", "-", "-", "-", "-", "-"],
+                ["Life Sciences — Trusted Access: Rosalind", "gpt-rosalind-discovery (short context)", "$5.00", "$25.00", "$0.50", "-", "-"],
+                ["Life Sciences — Trusted Access: Rosalind", "gpt-rosalind-discovery (long context)", "-", "-", "-", "-", "-"],
+                ["Legal model configurations", "gpt-6.2-astra-law (short context)", "$8.00", "$40.00", "$0.40", "$10.00", "$20.00"],
+                ["Legal model configurations", "gpt-6.2-astra-law (long context)", "$16.00", "$60.00", "$0.80", "$20.00", "$40.00"],
+                ["Legal model configurations", "gpt-6-astra-law (short context)", "$10.00", "$50.00", "$1.00", "-", "-"],
+                ["Legal model configurations", "gpt-6-astra-law (long context)", "$20.00", "$75.00", "$2.00", "-", "-"],
+                ["Healthcare model configurations", "gpt-6.2-astra-healthcare (short context)", "$8.00", "$40.00", "$0.40", "$10.00", "$20.00"],
+                ["Healthcare model configurations", "gpt-6.2-astra-healthcare (long context)", "$16.00", "$60.00", "$0.80", "$20.00", "$40.00"],
+                ["Healthcare model configurations", "gpt-6.2-sol-healthcare (short context)", "$2.00", "$10.00", "$0.10", "$2.50", "$5.00"],
+                ["Healthcare model configurations", "gpt-6.2-sol-healthcare (long context)", "$4.00", "$15.00", "$0.20", "$5.00", "$10.00"],
+                ["Healthcare model configurations", "gpt-6-astra-healthcare (short context)", "$10.00", "$50.00", "$1.00", "-", "-"],
+                ["Healthcare model configurations", "gpt-6-astra-healthcare (long context)", "$20.00", "$75.00", "$2.00", "-", "-"],
+                ["Healthcare model configurations", "gpt-6.1-sol-healthcare (short context)", "$2.00", "$10.00", "$0.10", "-", "-"],
+                ["Healthcare model configurations", "gpt-6.1-sol-healthcare (long context)", "$4.00", "$15.00", "$0.20", "-", "-"],
+                ["ChatGPT", "chat-latest", "$5.00", "$30.00", "$0.50", "-", "-"],
+                ["Codex", "gpt-5.3-codex", "$1.75", "$14.00", "$0.175", "-", "-"],
+                ["Search", "gpt-5-search-api", "$1.25", "$10.00", "$0.125", "-", "-"],
+                ["Embedding", "text-embedding-3-small", "$0.02", "-", "-", "-", "-"],
+                ["Embedding", "text-embedding-3-large", "$0.13", "-", "-", "-", "-"],
+                ["Embedding", "text-embedding-ada-002", "$0.10", "-", "-", "-", "-"],
+                ["Moderation", "omni-moderation-latest", "Free", "-", "-", "-", "-"]
+              ]
+            },
+            {
+              "label": "Fast",
+              "unit": "USD / 百万 Token，另标单位除外",
+              "headers": [
+                "Category",
+                "Model",
+                "Input",
+                "Output",
+                "Cached input"
+              ],
+              "rows": [
+                ["Healthcare model configurations", "gpt-6.2-astra-healthcare (short context)", "$16.00", "$80.00", "$0.80"],
+                ["Healthcare model configurations", "gpt-6.2-astra-healthcare (long context)", "$32.00", "$120.00", "$1.60"],
+                ["Healthcare model configurations", "gpt-6.2-sol-healthcare (short context)", "$4.00", "$20.00", "$0.20"],
+                ["Healthcare model configurations", "gpt-6.2-sol-healthcare (long context)", "$8.00", "$30.00", "$0.40"],
+                ["Healthcare model configurations", "gpt-6-astra-healthcare (short context)", "$20.00", "$100.00", "$2.00"],
+                ["Healthcare model configurations", "gpt-6-astra-healthcare (long context)", "$40.00", "$150.00", "$4.00"],
+                ["Healthcare model configurations", "gpt-6.1-sol-healthcare (short context)", "$4.00", "$20.00", "$0.20"],
+                ["Healthcare model configurations", "gpt-6.1-sol-healthcare (long context)", "$8.00", "$30.00", "$0.40"],
+                ["Codex", "gpt-5.3-codex", "$3.50", "$28.00", "$0.35"]
+              ]
+            }
+          ]
+        },
+        {
+          "title": "工具费用",
+          "tables": [
+            {
+              "label": "工具、调用与存储",
+              "unit": "",
+              "headers": [
+                "Tool",
+                "Details",
+                "Pricing"
+              ],
+              "rows": [
+                ["Web search", "Web search (incl. images)", "$10.00 / 1k calls + Search content tokens billed at model rates."],
+                ["Web search", "Web search preview (reasoning models)", "$10.00 / 1k calls + Search content tokens billed at model rates."],
+                ["Web search", "Web search preview (other models)", "$25.00 / 1k calls + Search content tokens are free."],
+                ["Containers", "Hosted Shell and Code Interpreter", "1 GB $0.03, 4 GB $0.12, 16 GB $0.48, 64 GB $1.92 per 20-minute session per container"],
+                ["File search", "Storage", "$0.10 / GB per day 1 GB free"],
+                ["File search", "Tool call", "$2.50 / 1k calls"],
+                ["Agent Kit", "ChatKit file and image upload storage", "$0.10 / GB-day 1 GB free"]
+              ]
+            }
+          ]
+        },
+        {
+          "title": "微调",
+          "tables": [
+            {
+              "label": "标准",
+              "unit": "USD / 百万 Token，另标单位除外",
+              "headers": [
+                "Model",
+                "Training",
+                "Input",
+                "Output",
+                "Cached input"
+              ],
+              "rows": [
+                ["gpt-4.1-2025-04-14", "$25.00", "$3.00", "$12.00", "$0.75"],
+                ["gpt-4.1-mini-2025-04-14", "$5.00", "$0.80", "$3.20", "$0.20"],
+                ["gpt-4o-2024-08-06", "$25.00", "$3.75", "$15.00", "$1.875"],
+                ["gpt-4o-mini-2024-07-18", "$3.00", "$0.30", "$1.20", "$0.15"]
+              ]
+            },
+            {
+              "label": "Batch",
+              "unit": "USD / 百万 Token，另标单位除外",
+              "headers": [
+                "Model",
+                "Training",
+                "Input",
+                "Output",
+                "Cached input"
+              ],
+              "rows": [
+                ["gpt-4.1-2025-04-14", "$25.00", "$1.50", "$6.00", "$0.50"],
+                ["gpt-4.1-mini-2025-04-14", "$5.00", "$0.40", "$1.60", "$0.10"],
+                ["gpt-4o-2024-08-06", "$25.00", "$2.225", "$12.50", "$0.90"],
+                ["gpt-4o-mini-2024-07-18", "$3.00", "$0.15", "$0.60", "$0.075"]
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    "gemini": {
+      "name": "Gemini",
+      "source": "https://ai.google.dev/gemini-api/docs/pricing",
+      "notes": [
+        "含免费层、付费层、适用的处理档位和分日期价格。搜索额度可能跨模型共用，缓存存储和多媒体按各表所列单位计费。"
+      ],
+      "sections": [
+        {
+          "title": "Gemini 4 Carbon",
+          "id": "gemini-4-carbon",
+          "aliases": [
+            "gemini-4-carbon"
+          ],
+          "tables": [
+            {
+              "label": "Standard",
+              "unit": "",
+              "headers": [
+                "Feature",
+                "Free Tier",
+                "Paid Tier, per 1M tokens in USD"
+              ],
+              "rows": [
+                ["Input price", "不提供", "$4.00"],
+                ["Output price (including thinking tokens)", "不提供", "$20.00"],
+                ["Context caching price", "不提供", "$0.20 仅适用隐式缓存。"],
+                ["Grounding with Google Search", "不提供", "Gemini 3 及更新模型每月共享 5,000 次免费请求，超额 $14 / 千次（每日上限 1,500 次）。"],
+                ["Grounding with Google Maps", "不提供", "Gemini 3 及更新模型每月共享 5,000 次免费查询，超额 $14 / 千次。"]
+              ]
+            },
+            {
+              "label": "Batch",
+              "unit": "",
+              "headers": [
+                "Feature",
+                "Free Tier",
+                "Paid Tier, per 1M tokens in USD"
+              ],
+              "rows": [
+                ["Input price", "不提供", "$2.00"],
+                ["Output price (including thinking tokens)", "不提供", "$10.00"],
+                ["Context caching price", "不提供", "$0.10 仅适用隐式缓存。"]
+              ]
+            },
+            {
+              "label": "Flex",
+              "unit": "",
+              "headers": [
+                "Feature",
+                "Free Tier",
+                "Paid Tier, per 1M tokens in USD"
+              ],
+              "rows": [
+                ["Input price", "不提供", "$2.00"],
+                ["Output price (including thinking tokens)", "不提供", "$10.00"],
+                ["Context caching price", "不提供", "$0.10 仅适用隐式缓存。"]
+              ]
+            },
+            {
+              "label": "Priority",
+              "unit": "",
+              "headers": [
+                "Feature",
+                "Free Tier",
+                "Paid Tier, per 1M tokens in USD"
+              ],
+              "rows": [
+                ["Input price", "不提供", "$7.20"],
+                ["Output price (including thinking tokens)", "不提供", "$36.00"],
+                ["Context caching price", "不提供", "$0.36 仅适用隐式缓存。"],
+                ["Grounding with Google Search", "不提供", "Gemini 3 及更新模型每月共享 5,000 次免费请求，超额 $14 / 千次（每日上限 1,500 次）。"],
+                ["Grounding with Google Maps", "不提供", "Gemini 3 及更新模型每月共享 5,000 次免费查询，超额 $14 / 千次。"]
+              ]
+            }
+          ]
+        },
+        {
+          "title": "Gemini 4 Neon",
+          "id": "gemini-4-neon",
+          "aliases": [
+            "gemini-4-neon"
+          ],
+          "tables": [
+            {
+              "label": "Standard",
+              "unit": "",
+              "headers": [
+                "Feature",
+                "Free Tier",
+                "Paid Tier, per 1M tokens in USD"
+              ],
+              "rows": [
+                ["Input price", "不提供", "$3.00"],
+                ["Output price (including thinking tokens)", "不提供", "$15.00"],
+                ["Context caching price", "不提供", "$0.15 仅适用隐式缓存。"],
+                ["Grounding with Google Search", "不提供", "Gemini 3 及更新模型每月共享 5,000 次免费请求，超额 $14 / 千次（每日上限 1,500 次）。"],
+                ["Grounding with Google Maps", "不提供", "Gemini 3 及更新模型每月共享 5,000 次免费查询，超额 $14 / 千次。"]
+              ]
+            },
+            {
+              "label": "Batch",
+              "unit": "",
+              "headers": [
+                "Feature",
+                "Free Tier",
+                "Paid Tier, per 1M tokens in USD"
+              ],
+              "rows": [
+                ["Input price", "不提供", "$1.50"],
+                ["Output price (including thinking tokens)", "不提供", "$7.50"],
+                ["Context caching price", "不提供", "$0.075 仅适用隐式缓存。"]
+              ]
+            },
+            {
+              "label": "Flex",
+              "unit": "",
+              "headers": [
+                "Feature",
+                "Free Tier",
+                "Paid Tier, per 1M tokens in USD"
+              ],
+              "rows": [
+                ["Input price", "不提供", "$1.50"],
+                ["Output price (including thinking tokens)", "不提供", "$7.50"],
+                ["Context caching price", "不提供", "$0.075 仅适用隐式缓存。"]
+              ]
+            },
+            {
+              "label": "Priority",
+              "unit": "",
+              "headers": [
+                "Feature",
+                "Free Tier",
+                "Paid Tier, per 1M tokens in USD"
+              ],
+              "rows": [
+                ["Input price", "不提供", "$5.40"],
+                ["Output price (including thinking tokens)", "不提供", "$27.00"],
+                ["Context caching price", "不提供", "$0.27 仅适用隐式缓存。"],
+                ["Grounding with Google Search", "不提供", "Gemini 3 及更新模型每月共享 5,000 次免费请求，超额 $14 / 千次（每日上限 1,500 次）。"],
+                ["Grounding with Google Maps", "不提供", "Gemini 3 及更新模型每月共享 5,000 次免费查询，超额 $14 / 千次。"]
+              ]
+            }
+          ]
+        },
+        {
+          "title": "Gemini 4 Hydrogen",
+          "id": "gemini-4-hydrogen",
+          "aliases": [
+            "gemini-4-hydrogen"
+          ],
+          "tables": [
+            {
+              "label": "Standard",
+              "unit": "",
+              "headers": [
+                "Feature",
+                "Free Tier",
+                "Paid Tier, per 1M tokens in USD"
+              ],
+              "rows": [
+                ["Input price", "免费", "$1.50"],
+                ["Output price (including thinking tokens)", "免费", "$7.50"],
+                ["Context caching price", "免费", "$0.075 仅适用隐式缓存。"],
+                ["Grounding with Google Search", "不提供", "Gemini 3 及更新模型每月共享 5,000 次免费请求，超额 $14 / 千次（每日上限 1,500 次）。"],
+                ["Grounding with Google Maps", "不提供", "Gemini 3 及更新模型每月共享 5,000 次免费查询，超额 $14 / 千次。"]
+              ]
+            },
+            {
+              "label": "Batch",
+              "unit": "",
+              "headers": [
+                "Feature",
+                "Free Tier",
+                "Paid Tier, per 1M tokens in USD"
+              ],
+              "rows": [
+                ["Input price", "不提供", "$0.75"],
+                ["Output price (including thinking tokens)", "不提供", "$3.75"],
+                ["Context caching price", "不提供", "$0.0375 仅适用隐式缓存。"]
+              ]
+            },
+            {
+              "label": "Flex",
+              "unit": "",
+              "headers": [
+                "Feature",
+                "Free Tier",
+                "Paid Tier, per 1M tokens in USD"
+              ],
+              "rows": [
+                ["Input price", "不提供", "$0.75"],
+                ["Output price (including thinking tokens)", "不提供", "$3.75"],
+                ["Context caching price", "不提供", "$0.0375 仅适用隐式缓存。"]
+              ]
+            },
+            {
+              "label": "Priority",
+              "unit": "",
+              "headers": [
+                "Feature",
+                "Free Tier",
+                "Paid Tier, per 1M tokens in USD"
+              ],
+              "rows": [
+                ["Input price", "免费", "$2.70"],
+                ["Output price (including thinking tokens)", "免费", "$13.50"],
+                ["Context caching price", "免费", "$0.135 仅适用隐式缓存。"],
+                ["Grounding with Google Search", "不提供", "Gemini 3 及更新模型每月共享 5,000 次免费请求，超额 $14 / 千次（每日上限 1,500 次）。"],
+                ["Grounding with Google Maps", "不提供", "Gemini 3 及更新模型每月共享 5,000 次免费查询，超额 $14 / 千次。"]
+              ]
+            },
+            {
+              "label": "Contributor",
+              "unit": "",
+              "headers": [
+                "Feature",
+                "Free Tier",
+                "Paid Tier, per 1M tokens in USD"
+              ],
+              "rows": [
+                ["Input price", "免费", "$0.75"],
+                ["Output price (including thinking tokens)", "免费", "$3.75"],
+                ["Context caching price", "免费", "$0.0375 仅适用隐式缓存。"]
+              ]
+            }
+          ]
+        },
+        {
+          "title": "Gemini 4 Live",
+          "id": "gemini-4-live",
+          "aliases": [
+            "gemini-4-live"
+          ],
+          "tables": [
+            {
+              "label": "公开费率",
+              "unit": "",
+              "headers": [
+                "Feature",
+                "Free Tier",
+                "Paid Tier, per 1M tokens in USD"
+              ],
+              "rows": [
+                ["Input price", "免费", "$0.75 (text) $3.00 or $0.005/min (audio) $1.00 or $0.002/min (image/video)"],
+                ["Output price (including thinking tokens)", "免费", "$4.50 (text) $12.00 or $0.018/min (audio)"],
+                ["Grounding with Google Search", "Supported", "Gemini 3 及更新模型每月共享 5,000 次免费请求，超额 $14 / 千次（每日上限 1,500 次）。"]
+              ]
+            }
+          ]
+        },
+        {
+          "title": "Gemini 4 Live Translate",
+          "id": "gemini-4-live-translate",
+          "aliases": [
+            "gemini-4-live-translate"
+          ],
+          "tables": [
+            {
+              "label": "Standard",
+              "unit": "",
+              "headers": [
+                "Feature",
+                "Free Tier",
+                "Paid Tier, per 1M tokens in USD"
+              ],
+              "rows": [
+                ["Input price", "免费", "$3.50 or $0.0053/min (audio)"],
+                ["Output price", "免费", "$21.00 or $0.0315/min (audio)"]
+              ]
+            }
+          ]
+        },
+        {
+          "title": "Gemini 4 Argon",
+          "id": "gemini-4-argon",
+          "aliases": [
+            "gemini-4-argon"
+          ],
+          "tables": [
+            {
+              "label": "Standard",
+              "unit": "",
+              "headers": [
+                "Feature",
+                "Free Tier",
+                "Paid Tier, per 1M tokens in USD"
+              ],
+              "rows": [
+                ["Input price", "不提供", "$4.00"],
+                ["Output price (including thinking tokens)", "不提供", "$20.00"],
+                ["Context caching price", "不提供", "$0.20 仅适用隐式缓存。"],
+                ["Grounding with Google Search", "不提供", "Gemini 3 及更新模型每月共享 5,000 次免费请求，超额 $14 / 千次（每日上限 1,500 次）。"],
+                ["Grounding with Google Maps", "不提供", "Gemini 3 及更新模型每月共享 5,000 次免费查询，超额 $14 / 千次。"]
+              ]
+            },
+            {
+              "label": "Batch",
+              "unit": "",
+              "headers": [
+                "Feature",
+                "Free Tier",
+                "Paid Tier, per 1M tokens in USD"
+              ],
+              "rows": [
+                ["Input price", "不提供", "$2.00"],
+                ["Output price (including thinking tokens)", "不提供", "$10.00"],
+                ["Context caching price", "不提供", "$0.10 仅适用隐式缓存。"]
+              ]
+            },
+            {
+              "label": "Flex",
+              "unit": "",
+              "headers": [
+                "Feature",
+                "Free Tier",
+                "Paid Tier, per 1M tokens in USD"
+              ],
+              "rows": [
+                ["Input price", "不提供", "$2.00"],
+                ["Output price (including thinking tokens)", "不提供", "$10.00"],
+                ["Context caching price", "不提供", "$0.10 仅适用隐式缓存。"]
+              ]
+            },
+            {
+              "label": "Priority",
+              "unit": "",
+              "headers": [
+                "Feature",
+                "Free Tier",
+                "Paid Tier, per 1M tokens in USD"
+              ],
+              "rows": [
+                ["Input price", "不提供", "$7.20"],
+                ["Output price (including thinking tokens)", "不提供", "$36.00"],
+                ["Context caching price", "不提供", "$0.36 仅适用隐式缓存。"],
+                ["Grounding with Google Search", "不提供", "Gemini 3 及更新模型每月共享 5,000 次免费请求，超额 $14 / 千次（每日上限 1,500 次）。"],
+                ["Grounding with Google Maps", "不提供", "Gemini 3 及更新模型每月共享 5,000 次免费查询，超额 $14 / 千次。"]
+              ]
+            },
+            {
+              "label": "Contributor",
+              "unit": "",
+              "headers": [
+                "Feature",
+                "Free Tier",
+                "Paid Tier, per 1M tokens in USD"
+              ],
+              "rows": [
+                ["Input price", "不提供", "$2.00"],
+                ["Output price (including thinking tokens)", "不提供", "$10.00"],
+                ["Context caching price", "不提供", "$0.10 仅适用隐式缓存。"]
+              ]
+            }
+          ]
+        },
+        {
+          "title": "Gemini 3.8 Flash",
+          "id": "gemini-3.8-flash",
+          "aliases": [
+            "gemini-3.8-flash"
+          ],
+          "tables": [
+            {
+              "label": "Standard",
+              "unit": "",
+              "headers": [
+                "Feature",
+                "Free Tier",
+                "Paid Tier, per 1M tokens in USD"
+              ],
+              "rows": [
+                ["Input price", "免费", "$0.75 through December 31, 2026. $1.50 starting January 1, 2027."],
+                ["Output price (including thinking tokens)", "免费", "$3.75 through December 31, 2026. $7.50 starting January 1, 2027."],
+                ["Context caching price", "免费", "$0.075 through December 31, 2026. $0.15 starting January 1, 2027. $0.50 / 1,000,000 tokens per hour (storage price) through December 31, 2026. $1.00 / 1,000,000 tokens per hour (storage price) starting January 1, 2027."],
+                ["Grounding with Google Search", "不提供", "Gemini 3 及更新模型每月共享 5,000 次免费请求，超额 $14 / 千次（每日上限 1,500 次）。"],
+                ["Grounding with Google Maps", "不提供", "Gemini 3 及更新模型每月共享 5,000 次免费查询，超额 $14 / 千次。"]
+              ]
+            },
+            {
+              "label": "Batch",
+              "unit": "",
+              "headers": [
+                "Feature",
+                "Free Tier",
+                "Paid Tier, per 1M tokens in USD"
+              ],
+              "rows": [
+                ["Input price", "不提供", "$0.375 through December 31, 2026. $0.75 starting January 1, 2027."],
+                ["Output price (including thinking tokens)", "不提供", "$1.875 through December 31, 2026. $3.75 starting January 1, 2027."],
+                ["Context caching price", "不提供", "$0.0375 through December 31, 2026. $0.075 starting January 1, 2027. $0.50 / 1,000,000 tokens per hour (storage price) through December 31, 2026. $1.00 / 1,000,000 tokens per hour (storage price) starting January 1, 2027."]
+              ]
+            },
+            {
+              "label": "Flex",
+              "unit": "",
+              "headers": [
+                "Feature",
+                "Free Tier",
+                "Paid Tier, per 1M tokens in USD"
+              ],
+              "rows": [
+                ["Input price", "不提供", "$0.375 through December 31, 2026. $0.75 starting January 1, 2027."],
+                ["Output price (including thinking tokens)", "不提供", "$1.875 through December 31, 2026. $3.75 starting January 1, 2027."],
+                ["Context caching price", "不提供", "$0.0375 through December 31, 2026. $0.075 starting January 1, 2027. $0.50 / 1,000,000 tokens per hour (storage price) through December 31, 2026. $1.00 / 1,000,000 tokens per hour (storage price) starting January 1, 2027."]
+              ]
+            },
+            {
+              "label": "Priority",
+              "unit": "",
+              "headers": [
+                "Feature",
+                "Free Tier",
+                "Paid Tier, per 1M tokens in USD"
+              ],
+              "rows": [
+                ["Input price", "免费", "$1.35 through December 31, 2026. $2.70 starting January 1, 2027."],
+                ["Output price (including thinking tokens)", "免费", "$6.75 through December 31, 2026. $13.50 starting January 1, 2027."],
+                ["Context caching price", "免费", "$0.135 through December 31, 2026. $0.27 starting January 1, 2027. $0.50 / 1,000,000 tokens per hour (storage price) through December 31, 2026. $1.00 / 1,000,000 tokens per hour (storage price) starting January 1, 2027."],
+                ["Grounding with Google Search", "不提供", "Gemini 3 及更新模型每月共享 5,000 次免费请求，超额 $14 / 千次（每日上限 1,500 次）。"],
+                ["Grounding with Google Maps", "不提供", "Gemini 3 及更新模型每月共享 5,000 次免费查询，超额 $14 / 千次。"]
+              ]
+            }
+          ]
+        },
+        {
+          "title": "Gemini 3.6 Flash",
+          "id": "gemini-3.6-flash",
+          "aliases": [
+            "gemini-3.6-flash"
+          ],
+          "tables": [
+            {
+              "label": "Standard",
+              "unit": "",
+              "headers": [
+                "Feature",
+                "Free Tier",
+                "Paid Tier, per 1M tokens in USD"
+              ],
+              "rows": [
+                ["Input price", "免费", "$0.75 through December 31, 2026. $1.50 starting January 1, 2027."],
+                ["Output price (including thinking tokens)", "免费", "$3.75 through December 31, 2026. $7.50 starting January 1, 2027."],
+                ["Context caching price", "免费", "$0.075 through December 31, 2026. $0.15 starting January 1, 2027. $0.50 / 1,000,000 tokens per hour (storage price) through December 31, 2026. $1.00 / 1,000,000 tokens per hour (storage price) starting January 1, 2027."],
+                ["Grounding with Google Search", "不提供", "Gemini 3 及更新模型每月共享 5,000 次免费请求，超额 $14 / 千次（每日上限 1,500 次）。"],
+                ["Grounding with Google Maps", "不提供", "Gemini 3 及更新模型每月共享 5,000 次免费查询，超额 $14 / 千次。"]
+              ]
+            },
+            {
+              "label": "Batch",
+              "unit": "",
+              "headers": [
+                "Feature",
+                "Free Tier",
+                "Paid Tier, per 1M tokens in USD"
+              ],
+              "rows": [
+                ["Input price", "不提供", "$0.375 through December 31, 2026. $0.75 starting January 1, 2027."],
+                ["Output price (including thinking tokens)", "不提供", "$1.875 through December 31, 2026. $3.75 starting January 1, 2027."],
+                ["Context caching price", "不提供", "$0.0375 through December 31, 2026. $0.075 starting January 1, 2027. $0.50 / 1,000,000 tokens per hour (storage price) through December 31, 2026. $1.00 / 1,000,000 tokens per hour (storage price) starting January 1, 2027."],
+                ["Grounding with Google Search", "不提供", "Gemini 3 及更新模型每月共享 5,000 次免费请求，超额 $14 / 千次（每日上限 1,500 次）。"],
+                ["Grounding with Google Maps", "不提供", "Gemini 3 及更新模型每月共享 5,000 次免费查询，超额 $14 / 千次。"]
+              ]
+            },
+            {
+              "label": "Flex",
+              "unit": "",
+              "headers": [
+                "Feature",
+                "Free Tier",
+                "Paid Tier, per 1M tokens in USD"
+              ],
+              "rows": [
+                ["Input price", "不提供", "$0.375 through December 31, 2026. $0.75 starting January 1, 2027."],
+                ["Output price (including thinking tokens)", "不提供", "$1.875 through December 31, 2026. $3.75 starting January 1, 2027."],
+                ["Context caching price", "不提供", "$0.0375 through December 31, 2026. $0.075 starting January 1, 2027. $0.50 / 1,000,000 tokens per hour (storage price) through December 31, 2026. $1.00 / 1,000,000 tokens per hour (storage price) starting January 1, 2027."],
+                ["Grounding with Google Search", "不提供", "Gemini 3 及更新模型每月共享 5,000 次免费请求，超额 $14 / 千次（每日上限 1,500 次）。"],
+                ["Grounding with Google Maps", "不提供", "Gemini 3 及更新模型每月共享 5,000 次免费查询，超额 $14 / 千次。"]
+              ]
+            },
+            {
+              "label": "Priority",
+              "unit": "",
+              "headers": [
+                "Feature",
+                "Free Tier",
+                "Paid Tier, per 1M tokens in USD"
+              ],
+              "rows": [
+                ["Input price", "免费", "$1.35 through December 31, 2026. $2.70 starting January 1, 2027."],
+                ["Output price (including thinking tokens)", "免费", "$6.75 through December 31, 2026. $13.50 starting January 1, 2027."],
+                ["Context caching price", "免费", "$0.135 through December 31, 2026. $0.27 starting January 1, 2027. $0.50 / 1,000,000 tokens per hour (storage price) through December 31, 2026. $1.00 / 1,000,000 tokens per hour (storage price) starting January 1, 2027."],
+                ["Grounding with Google Search", "不提供", "Gemini 3 及更新模型每月共享 5,000 次免费请求，超额 $14 / 千次（每日上限 1,500 次）。"],
+                ["Grounding with Google Maps", "不提供", "Gemini 3 及更新模型每月共享 5,000 次免费查询，超额 $14 / 千次。"]
+              ]
+            }
+          ]
+        },
+        {
+          "title": "Gemini 3.5 Transcribe Live",
+          "id": "gemini-3.5-transcribe-live",
+          "aliases": [
+            "gemini-3.5-transcribe-live"
+          ],
+          "tables": [
+            {
+              "label": "Standard",
+              "unit": "",
+              "headers": [
+                "Feature",
+                "Free Tier",
+                "Paid Tier, per 1M tokens in USD"
+              ],
+              "rows": [
+                ["Input price", "免费", "$3.50 or $0.005/min (audio)"],
+                ["Output price (including thinking tokens)", "免费", "$21.00 or $0.004/min (text)"],
+                ["Grounding with Google Search", "Not Supported", ""]
+              ]
+            }
+          ]
+        },
+        {
+          "title": "Gemini 3.5 Transcribe",
+          "id": "gemini-3.5-transcribe",
+          "aliases": [
+            "gemini-3.5-transcribe"
+          ],
+          "tables": [
+            {
+              "label": "Standard",
+              "unit": "",
+              "headers": [
+                "Feature",
+                "Free Tier",
+                "Paid Tier, per 1M tokens in USD"
+              ],
+              "rows": [
+                ["Input price", "免费", "$2.00 or $0.003/min (audio)"],
+                ["Output price (including thinking tokens)", "免费", "$12.00 or $0.002/min (text)"],
+                ["Grounding with Google Search", "Not Supported", ""]
+              ]
+            }
+          ]
+        },
+        {
+          "title": "Gemini 3.5 Flash-Lite",
+          "id": "gemini-3.5-flash-lite",
+          "aliases": [
+            "gemini-3.5-flash-lite"
+          ],
+          "tables": [
+            {
+              "label": "Standard",
+              "unit": "",
+              "headers": [
+                "Feature",
+                "Free Tier",
+                "Paid Tier, per 1M tokens in USD"
+              ],
+              "rows": [
+                ["Input price", "免费", "$0.30 (text / image / video / audio)"],
+                ["Output price (including thinking tokens)", "免费", "$2.50"],
+                ["Context caching price", "不提供", "$0.03 $1.00 / 1,000,000 tokens per hour (storage price)"],
+                ["Grounding with Google Search", "不提供", "Gemini 3 及更新模型每月共享 5,000 次免费请求，超额 $14 / 千次（每日上限 1,500 次）。"],
+                ["Grounding with Google Maps", "不提供", "Gemini 3 及更新模型每月共享 5,000 次免费查询，超额 $14 / 千次。"]
+              ]
+            },
+            {
+              "label": "Batch",
+              "unit": "",
+              "headers": [
+                "Feature",
+                "Free Tier",
+                "Paid Tier, per 1M tokens in USD"
+              ],
+              "rows": [
+                ["Input price", "免费", "$0.15 (text / image / video / audio)"],
+                ["Output price (including thinking tokens)", "免费", "$1.25"],
+                ["Context caching price", "不提供", "$0.015 $1.00 / 1,000,000 tokens per hour (storage price)"],
+                ["Grounding with Google Search", "不提供", "Gemini 3 及更新模型每月共享 5,000 次免费请求，超额 $14 / 千次（每日上限 1,500 次）。"],
+                ["Grounding with Google Maps", "不提供", "Gemini 3 及更新模型每月共享 5,000 次免费查询，超额 $14 / 千次。"]
+              ]
+            },
+            {
+              "label": "Flex",
+              "unit": "",
+              "headers": [
+                "Feature",
+                "Free Tier",
+                "Paid Tier, per 1M tokens in USD"
+              ],
+              "rows": [
+                ["Input price", "不提供", "$0.15 (text / image / video / audio)"],
+                ["Output price (including thinking tokens)", "不提供", "$1.25"],
+                ["Context caching price", "不提供", "$0.02 $1.00 / 1,000,000 tokens per hour (storage price)"],
+                ["Grounding with Google Search", "不提供", "Gemini 3 及更新模型每月共享 5,000 次免费请求，超额 $14 / 千次（每日上限 1,500 次）。"],
+                ["Grounding with Google Maps", "不提供", "Gemini 3 及更新模型每月共享 5,000 次免费查询，超额 $14 / 千次。"]
+              ]
+            },
+            {
+              "label": "Priority",
+              "unit": "",
+              "headers": [
+                "Feature",
+                "Free Tier",
+                "Paid Tier, per 1M tokens in USD"
+              ],
+              "rows": [
+                ["Input price", "免费", "$0.54 (text / image / video / audio)"],
+                ["Output price (including thinking tokens)", "免费", "$4.50"],
+                ["Context caching price", "不提供", "$0.05 $1.00 / 1,000,000 tokens per hour (storage price)"],
+                ["Grounding with Google Search", "不提供", "Gemini 3 及更新模型每月共享 5,000 次免费请求，超额 $14 / 千次（每日上限 1,500 次）。"],
+                ["Grounding with Google Maps", "不提供", "Gemini 3 及更新模型每月共享 5,000 次免费查询，超额 $14 / 千次。"]
+              ]
+            }
+          ]
+        },
+        {
+          "title": "Genie 4",
+          "id": "genie-4",
+          "aliases": [
+            "genie-4"
+          ],
+          "tables": [
+            {
+              "label": "Standard",
+              "unit": "",
+              "headers": [
+                "Feature",
+                "Free Tier",
+                "Paid Tier, per 1M tokens in USD"
+              ],
+              "rows": [
+                ["Input price", "不提供", "$1.50 (text / reference image)"],
+                ["Output price", "不提供", "$9.00 (text) $17.50 (video, audio included)"],
+                ["Context caching price", "不提供", "不提供"]
+              ]
+            }
+          ]
+        },
+        {
+          "title": "Gemini Omni 1.2 Flash",
+          "id": "gemini-omni-1.2-flash",
+          "aliases": [
+            "gemini-omni-1.2-flash"
+          ],
+          "tables": [
+            {
+              "label": "Standard",
+              "unit": "",
+              "headers": [
+                "Feature",
+                "Free Tier",
+                "Paid Tier, per 1M tokens in USD"
+              ],
+              "rows": [
+                ["Input price", "不提供", "$1.50 (text / image / video)"],
+                ["Output price (including thinking tokens)", "不提供", "$9.00 (text) $12.00 (video)"]
+              ]
+            }
+          ]
+        },
+        {
+          "title": "Gemini Omni 1.1 Flash",
+          "id": "gemini-omni-1.1-flash",
+          "aliases": [
+            "gemini-omni-1.1-flash",
+            "gemini-omni-1.2-flash"
+          ],
+          "tables": [
+            {
+              "label": "Standard",
+              "unit": "",
+              "headers": [
+                "Feature",
+                "Free Tier",
+                "Paid Tier, per 1M tokens in USD"
+              ],
+              "rows": [
+                ["Input price", "不提供", "$1.50 (text / image / video)"],
+                ["Output price (including thinking tokens)", "不提供", "$9.00 (text) $17.50 (video)"]
+              ]
+            }
+          ]
+        },
+        {
+          "title": "Gemini 3.8 Live, Gemini 3.8 Live Extended Thinking, and Gemini 3.1 Flash Live Preview",
+          "id": "gemini-3.8-live",
+          "aliases": [
+            "gemini-3.1-flash-live-preview",
+            "gemini-3.8-live",
+            "gemini-3.8-live-extended-thinking"
+          ],
+          "tables": [
+            {
+              "label": "公开费率",
+              "unit": "",
+              "headers": [
+                "Feature",
+                "Free Tier",
+                "Paid Tier, per 1M tokens in USD"
+              ],
+              "rows": [
+                ["Input price", "免费", "$0.75 (text) $3.00 or $0.005/min (audio) $1.00 or $0.002/min (image/video)"],
+                ["Output price (including thinking tokens)", "免费", "$4.50 (text) $12.00 or $0.018/min (audio)"],
+                ["Grounding with Google Search", "Supported", "Gemini 3 及更新模型每月共享 5,000 次免费请求，超额 $14 / 千次（每日上限 1,500 次）。"]
+              ]
+            }
+          ]
+        },
+        {
+          "title": "Gemini 3.5 Live Translate",
+          "id": "gemini-3.5-live-translate-preview",
+          "aliases": [
+            "gemini-3.5-live-translate-preview"
+          ],
+          "tables": [
+            {
+              "label": "Standard",
+              "unit": "",
+              "headers": [
+                "Feature",
+                "Free Tier",
+                "Paid Tier, per 1M tokens in USD"
+              ],
+              "rows": [
+                ["Input price", "免费", "$3.50 or $0.0053/min (audio)"],
+                ["Output price (including thinking tokens)", "免费", "$21.00 or $0.0315/min (audio)"]
+              ]
+            }
+          ]
+        },
+        {
+          "title": "Gemini 3.1 Flash-Lite",
+          "id": "gemini-3.1-flash-lite",
+          "aliases": [
+            "gemini-3.1-flash-lite"
+          ],
+          "tables": [
+            {
+              "label": "Standard",
+              "unit": "",
+              "headers": [
+                "Feature",
+                "Free Tier",
+                "Paid Tier, per 1M tokens in USD"
+              ],
+              "rows": [
+                ["Input price", "免费", "$0.25 (text / image / video) $0.50 (audio)"],
+                ["Output price (including thinking tokens)", "免费", "$1.50"],
+                ["Context caching price", "不提供", "$0.025 (text / image / video) $0.05 (audio) $1.00 / 1,000,000 tokens per hour (storage price)"],
+                ["Grounding with Google Search", "不提供", "Gemini 3 及更新模型每月共享 5,000 次免费请求，超额 $14 / 千次（每日上限 1,500 次）。"],
+                ["Grounding with Google Maps", "不提供", "Gemini 3 及更新模型每月共享 5,000 次免费查询，超额 $14 / 千次。"]
+              ]
+            },
+            {
+              "label": "Batch",
+              "unit": "",
+              "headers": [
+                "Feature",
+                "Free Tier",
+                "Paid Tier, per 1M tokens in USD"
+              ],
+              "rows": [
+                ["Input price", "免费", "$0.125 (text / image / video) $0.25 (audio)"],
+                ["Output price (including thinking tokens)", "免费", "$0.75"],
+                ["Context caching price", "不提供", "$0.0125 (text / image / video) $0.025 (audio) $0.50 / 1,000,000 tokens per hour (storage price)"],
+                ["Grounding with Google Search", "不提供", "Gemini 3 及更新模型每月共享 5,000 次免费请求，超额 $14 / 千次（每日上限 1,500 次）。"],
+                ["Grounding with Google Maps", "不提供", "Gemini 3 及更新模型每月共享 5,000 次免费查询，超额 $14 / 千次。"]
+              ]
+            },
+            {
+              "label": "Flex",
+              "unit": "",
+              "headers": [
+                "Feature",
+                "Free Tier",
+                "Paid Tier, per 1M tokens in USD"
+              ],
+              "rows": [
+                ["Input price", "免费", "$0.125 (text / image / video) $0.25 (audio)"],
+                ["Output price (including thinking tokens)", "免费", "$0.75"],
+                ["Context caching price", "不提供", "$0.0125 (text / image / video) $0.025 (audio) $0.50 / 1,000,000 tokens per hour (storage price)"],
+                ["Grounding with Google Search", "不提供", "Gemini 3 及更新模型每月共享 5,000 次免费请求，超额 $14 / 千次（每日上限 1,500 次）。"],
+                ["Grounding with Google Maps", "不提供", "Gemini 3 及更新模型每月共享 5,000 次免费查询，超额 $14 / 千次。"]
+              ]
+            },
+            {
+              "label": "Priority",
+              "unit": "",
+              "headers": [
+                "Feature",
+                "Free Tier",
+                "Paid Tier, per 1M tokens in USD"
+              ],
+              "rows": [
+                ["Input price", "免费", "$0.45 (text / image / video) $0.90 (audio)"],
+                ["Output price (including thinking tokens)", "免费", "$2.70"],
+                ["Context caching price", "不提供", "$0.045 (text / image / video) $0.09 (audio) $1.80 / 1,000,000 tokens per hour (storage price)"],
+                ["Grounding with Google Search", "不提供", "Gemini 3 及更新模型每月共享 5,000 次免费请求，超额 $14 / 千次（每日上限 1,500 次）。"],
+                ["Grounding with Google Maps", "不提供", "Gemini 3 及更新模型每月共享 5,000 次免费查询，超额 $14 / 千次。"]
+              ]
+            }
+          ]
+        },
+        {
+          "title": "Gemini 3.1 Pro Preview",
+          "id": "gemini-3.1-pro-preview",
+          "aliases": [
+            "gemini-3.1-pro-preview",
+            "gemini-3.1-pro-preview-customtools"
+          ],
+          "tables": [
+            {
+              "label": "Standard",
+              "unit": "",
+              "headers": [
+                "Feature",
+                "Free Tier",
+                "Paid Tier, per 1M tokens in USD"
+              ],
+              "rows": [
+                ["Input price", "不提供", "$2.00, prompts <= 200k tokens $4.00, prompts > 200k tokens"],
+                ["Output price (including thinking tokens)", "不提供", "$12.00, prompts <= 200k tokens $18.00, prompts > 200k"],
+                ["Context caching price", "不提供", "$0.20, prompts <= 200k tokens $0.40, prompts > 200k $4.50 / 1,000,000 tokens per hour (storage price)"],
+                ["Grounding with Google Search", "不提供", "Gemini 3 及更新模型每月共享 5,000 次免费请求，超额 $14 / 千次（每日上限 1,500 次）。"],
+                ["Grounding with Google Maps", "不提供", "Gemini 3 及更新模型每月共享 5,000 次免费查询，超额 $14 / 千次。"]
+              ]
+            },
+            {
+              "label": "Batch",
+              "unit": "",
+              "headers": [
+                "Feature",
+                "Free Tier",
+                "Paid Tier, per 1M tokens in USD"
+              ],
+              "rows": [
+                ["Input price", "不提供", "$1.00, prompts <= 200k tokens $2.00, prompts > 200k tokens"],
+                ["Output price (including thinking tokens)", "不提供", "$6.00, prompts <= 200k tokens $9.00, prompts > 200k"],
+                ["Context caching price", "不提供", "*Same as Standard* $0.20, prompts <= 200k tokens $0.40, prompts > 200k $4.50 / 1,000,000 tokens per hour (storage price)"],
+                ["Grounding with Google Search", "不提供", "Gemini 3 及更新模型每月共享 5,000 次免费请求，超额 $14 / 千次（每日上限 1,500 次）。"],
+                ["Grounding with Google Maps", "不提供", "Gemini 3 及更新模型每月共享 5,000 次免费查询，超额 $14 / 千次。"]
+              ]
+            },
+            {
+              "label": "Flex",
+              "unit": "",
+              "headers": [
+                "Feature",
+                "Free Tier",
+                "Paid Tier, per 1M tokens in USD"
+              ],
+              "rows": [
+                ["Input price", "不提供", "$1.00, prompts <= 200k tokens $2.00, prompts > 200k tokens"],
+                ["Output price (including thinking tokens)", "不提供", "$6.00, prompts <= 200k tokens $9.00, prompts > 200k"],
+                ["Context caching price", "不提供", "*Same as Standard* $0.20, prompts <= 200k tokens $0.40, prompts > 200k $4.50 / 1,000,000 tokens per hour (storage price)"],
+                ["Grounding with Google Search", "不提供", "Gemini 3 及更新模型每月共享 5,000 次免费请求，超额 $14 / 千次（每日上限 1,500 次）。"],
+                ["Grounding with Google Maps", "不提供", "Gemini 3 及更新模型每月共享 5,000 次免费查询，超额 $14 / 千次。"]
+              ]
+            },
+            {
+              "label": "Priority",
+              "unit": "",
+              "headers": [
+                "Feature",
+                "Free Tier",
+                "Paid Tier, per 1M tokens in USD"
+              ],
+              "rows": [
+                ["Input price", "不提供", "$3.60, prompts <= 200k tokens $7.20, prompts > 200k tokens"],
+                ["Output price (including thinking tokens)", "不提供", "$21.60, prompts <= 200k tokens $32.40, prompts > 200k"],
+                ["Context caching price", "不提供", "$0.36, prompts <= 200k tokens $0.72, prompts > 200k $8.10 / 1,000,000 tokens per hour (storage price)"],
+                ["Grounding with Google Search", "不提供", "Gemini 3 及更新模型每月共享 5,000 次免费请求，超额 $14 / 千次（每日上限 1,500 次）。"],
+                ["Grounding with Google Maps", "不提供", "Gemini 3 及更新模型每月共享 5,000 次免费查询，超额 $14 / 千次。"]
+              ]
+            }
+          ]
+        },
+        {
+          "title": "Gemini Nano Banana 2.1 🍌",
+          "id": "gemini-nano-banana-2.1",
+          "aliases": [
+            "gemini-nano-banana-2.1"
+          ],
+          "tables": [
+            {
+              "label": "Standard",
+              "unit": "",
+              "headers": [
+                "Feature",
+                "Free Tier",
+                "Paid Tier, per 1M tokens in USD"
+              ],
+              "rows": [
+                ["Input price", "不提供", "$1.50 (text/image/video)"],
+                ["Output price", "不提供", "$7.50 (text and thinking) $30.00 (images) Equivalent to $0.0336 per 1K image, $0.0504 per 2K image, and $0.113 per 4K image."],
+                ["Grounding with Google Web and Image Search", "不提供", "5,000 free search requests per month (shared across all Gemini 3 and newer models), then $14 per 1,000 requests for text and image-based grounding (subject to a daily cap of 1,500 requests per day)."]
+              ]
+            },
+            {
+              "label": "Batch",
+              "unit": "",
+              "headers": [
+                "Feature",
+                "Free Tier",
+                "Paid Tier, per 1M tokens in USD"
+              ],
+              "rows": [
+                ["Input price", "不提供", "$0.75 (text/image/video)"],
+                ["Output price", "不提供", "$3.75 (text and thinking) $15.00 (images) Equivalent to $0.0168 per 1K image, $0.0252 per 2K image, and $0.0567 per 4K image."]
+              ]
+            }
+          ]
+        },
+        {
+          "title": "Gemini 3.1 Flash Image (Nano Banana 2) 🍌",
+          "id": "gemini-3.1-flash-image",
+          "aliases": [
+            "gemini-3.1-flash-image"
+          ],
+          "tables": [
+            {
+              "label": "Standard",
+              "unit": "",
+              "headers": [
+                "Feature",
+                "Free Tier",
+                "Paid Tier, per 1M tokens in USD"
+              ],
+              "rows": [
+                ["Input price", "不提供", "$0.50 (text/image)"],
+                ["Output price", "不提供", "$3 (text and thinking) $60.00 (images) Equivalent to $0.045 per 0.5K image $0.067 per 1K image, $0.101 per 2K image, and $0.151 per 4K image."],
+                ["Grounding with Google Web and Image Search", "不提供", "5,000 free search requests per month (shared across all Gemini 3 and newer models), then $14 per 1,000 requests for text and image-based grounding (subject to a daily cap of 1,500 requests per day)."]
+              ]
+            }
+          ]
+        },
+        {
+          "title": "Gemini 3.1 Flash Lite Image (Nano Banana 2 Lite) 🍌",
+          "id": "gemini-3.1-flash-lite-image",
+          "aliases": [
+            "gemini-3.1-flash-lite-image"
+          ],
+          "tables": [
+            {
+              "label": "Standard",
+              "unit": "",
+              "headers": [
+                "Feature",
+                "Free Tier",
+                "Paid Tier, per 1M tokens in USD"
+              ],
+              "rows": [
+                ["Input price", "不提供", "$0.25 (text/image/video)"],
+                ["Output price", "不提供", "$1.50 (text and thinking) $30.00 (images) Equivalent to $0.0336 per 1K resolution image"]
+              ]
+            },
+            {
+              "label": "Batch",
+              "unit": "",
+              "headers": [
+                "Feature",
+                "Free Tier",
+                "Paid Tier, per 1M tokens in USD"
+              ],
+              "rows": [
+                ["Input price", "不提供", "$0.125 (text/image/video)"],
+                ["Output price", "不提供", "$0.75 (text and thinking) $15.00 (images) Equivalent to $0.0168 per 1K resolution image"]
+              ]
+            }
+          ]
+        },
+        {
+          "title": "Gemini 3.8 Flash TTS",
+          "id": "gemini-3.8-flash-tts",
+          "aliases": [
+            "gemini-3.8-flash-tts"
+          ],
+          "tables": [
+            {
+              "label": "Standard",
+              "unit": "",
+              "headers": [
+                "Feature",
+                "Free Tier",
+                "Paid Tier, per 1M tokens in USD"
+              ],
+              "rows": [
+                ["Input price", "免费", "$0.50 (text) through December 31, 2026. $1.00 (text) starting January 1, 2027."],
+                ["Output price", "免费", "$9.00 (audio) through December 31, 2026. $18.00 (audio) starting January 1, 2027. Equivalent to $0.00225 per 10s audio through December 31, 2026. Equivalent to $0.0045 per 10s audio starting January 1, 2027."]
+              ]
+            },
+            {
+              "label": "Batch",
+              "unit": "",
+              "headers": [
+                "Feature",
+                "Free Tier",
+                "Paid Tier, per 1M tokens in USD"
+              ],
+              "rows": [
+                ["Input price", "不提供", "$0.25 (text) through December 31, 2026. $0.50 (text) starting January 1, 2027."],
+                ["Output price", "不提供", "$4.50 (audio) through December 31, 2026. $9.00 (audio) starting January 1, 2027. Equivalent to $0.001125 per 10s audio through December 31, 2026. Equivalent to $0.00225 per 10s audio starting January 1, 2027."]
+              ]
+            },
+            {
+              "label": "Flex",
+              "unit": "",
+              "headers": [
+                "Feature",
+                "Free Tier",
+                "Paid Tier, per 1M tokens in USD"
+              ],
+              "rows": [
+                ["Input price", "不提供", "$0.25 (text) through December 31, 2026. $0.50 (text) starting January 1, 2027."],
+                ["Output price", "不提供", "$4.50 (audio) through December 31, 2026. $9.00 (audio) starting January 1, 2027. Equivalent to $0.001125 per 10s audio through December 31, 2026. Equivalent to $0.00225 per 10s audio starting January 1, 2027."]
+              ]
+            },
+            {
+              "label": "Priority",
+              "unit": "",
+              "headers": [
+                "Feature",
+                "Free Tier",
+                "Paid Tier, per 1M tokens in USD"
+              ],
+              "rows": [
+                ["Input price", "免费", "$0.90 (text) through December 31, 2026. $1.80 (text) starting January 1, 2027."],
+                ["Output price", "免费", "$16.20 (audio) through December 31, 2026. $32.40 (audio) starting January 1, 2027. Equivalent to $0.00405 per 10s audio through December 31, 2026. Equivalent to $0.0081 per 10s audio starting January 1, 2027."]
+              ]
+            }
+          ]
+        },
+        {
+          "title": "Gemini 3.8 Flash-Lite TTS",
+          "id": "gemini-3.8-flash-lite-tts",
+          "aliases": [
+            "gemini-3.8-flash-lite-tts"
+          ],
+          "tables": [
+            {
+              "label": "Standard",
+              "unit": "",
+              "headers": [
+                "Feature",
+                "Free Tier",
+                "Paid Tier, per 1M tokens in USD"
+              ],
+              "rows": [
+                ["Input price", "免费", "$0.50 (text) through December 31, 2026. $1.00 (text) starting January 1, 2027."],
+                ["Output price", "免费", "$6.00 (audio) through December 31, 2026. $12.00 (audio) starting January 1, 2027. Equivalent to $0.0015 per 10s audio through December 31, 2026. Equivalent to $0.003 per 10s audio starting January 1, 2027."]
+              ]
+            },
+            {
+              "label": "Batch",
+              "unit": "",
+              "headers": [
+                "Feature",
+                "Free Tier",
+                "Paid Tier, per 1M tokens in USD"
+              ],
+              "rows": [
+                ["Input price", "不提供", "$0.25 (text) through December 31, 2026. $0.50 (text) starting January 1, 2027."],
+                ["Output price", "不提供", "$3.00 (audio) through December 31, 2026. $6.00 (audio) starting January 1, 2027. Equivalent to $0.00075 per 10s audio through December 31, 2026. Equivalent to $0.0015 per 10s audio starting January 1, 2027."]
+              ]
+            },
+            {
+              "label": "Flex",
+              "unit": "",
+              "headers": [
+                "Feature",
+                "Free Tier",
+                "Paid Tier, per 1M tokens in USD"
+              ],
+              "rows": [
+                ["Input price", "不提供", "$0.25 (text) through December 31, 2026. $0.50 (text) starting January 1, 2027."],
+                ["Output price", "不提供", "$3.00 (audio) through December 31, 2026. $6.00 (audio) starting January 1, 2027. Equivalent to $0.00075 per 10s audio through December 31, 2026. Equivalent to $0.0015 per 10s audio starting January 1, 2027."]
+              ]
+            },
+            {
+              "label": "Priority",
+              "unit": "",
+              "headers": [
+                "Feature",
+                "Free Tier",
+                "Paid Tier, per 1M tokens in USD"
+              ],
+              "rows": [
+                ["Input price", "免费", "$0.90 (text) through December 31, 2026. $1.80 (text) starting January 1, 2027."],
+                ["Output price", "免费", "$10.80 (audio) through December 31, 2026. $21.60 (audio) starting January 1, 2027. Equivalent to $0.0027 per 10s audio through December 31, 2026. Equivalent to $0.0054 per 10s audio starting January 1, 2027."]
+              ]
+            }
+          ]
+        },
+        {
+          "title": "Gemini 3.1 Flash TTS Preview",
+          "id": "gemini-3.1-flash-tts-preview",
+          "aliases": [
+            "gemini-3.1-flash-tts-preview"
+          ],
+          "tables": [
+            {
+              "label": "Standard",
+              "unit": "",
+              "headers": [
+                "Feature",
+                "Free Tier",
+                "Paid Tier, per 1M tokens in USD"
+              ],
+              "rows": [
+                ["Input price", "免费", "$1.00 (text)"],
+                ["Output price", "免费", "$20.00 (audio)"]
+              ]
+            },
+            {
+              "label": "Batch",
+              "unit": "",
+              "headers": [
+                "Feature",
+                "Free Tier",
+                "Paid Tier, per 1M tokens in USD"
+              ],
+              "rows": [
+                ["Input price", "不提供", "$0.50 (text)"],
+                ["Output price", "不提供", "$10.00 (audio)"]
+              ]
+            }
+          ]
+        },
+        {
+          "title": "Gemini 3 Flash Preview",
+          "id": "gemini-3-flash-preview",
+          "aliases": [
+            "gemini-3-flash-preview"
+          ],
+          "tables": [
+            {
+              "label": "Standard",
+              "unit": "",
+              "headers": [
+                "Feature",
+                "Free Tier",
+                "Paid Tier, per 1M tokens in USD"
+              ],
+              "rows": [
+                ["Input price", "免费", "$0.50 (text / image / video) $1.00 (audio)"],
+                ["Output price (including thinking tokens)", "免费", "$3.00"],
+                ["Context caching price", "免费", "$0.05 (text / image / video) $0.10 (audio) $1.00 / 1,000,000 tokens per hour (storage price)"],
+                ["Grounding with Google Search", "不提供", "Gemini 3 及更新模型每月共享 5,000 次免费请求，超额 $14 / 千次（每日上限 1,500 次）。"],
+                ["Grounding with Google Maps", "不提供", "Gemini 3 及更新模型每月共享 5,000 次免费查询，超额 $14 / 千次。"]
+              ]
+            },
+            {
+              "label": "Batch",
+              "unit": "",
+              "headers": [
+                "Feature",
+                "Free Tier",
+                "Paid Tier, per 1M tokens in USD"
+              ],
+              "rows": [
+                ["Input price", "不提供", "$0.25 (text / image / video) $0.50 (audio)"],
+                ["Output price (including thinking tokens)", "不提供", "$1.50"],
+                ["Context caching price", "不提供", "*Same as Standard* $0.05 (text / image / video) $0.10 (audio) $1.00 / 1,000,000 tokens per hour (storage price)"],
+                ["Grounding with Google Search", "不提供", "Gemini 3 及更新模型每月共享 5,000 次免费请求，超额 $14 / 千次（每日上限 1,500 次）。"],
+                ["Grounding with Google Maps", "不提供", "Gemini 3 及更新模型每月共享 5,000 次免费查询，超额 $14 / 千次。"]
+              ]
+            },
+            {
+              "label": "Flex",
+              "unit": "",
+              "headers": [
+                "Feature",
+                "Free Tier",
+                "Paid Tier, per 1M tokens in USD"
+              ],
+              "rows": [
+                ["Input price", "不提供", "$0.25 (text / image / video) $0.50 (audio)"],
+                ["Output price (including thinking tokens)", "不提供", "$1.50"],
+                ["Context caching price", "不提供", "*Same as Standard* $0.05 (text / image / video) $0.10 (audio) $1.00 / 1,000,000 tokens per hour (storage price)"],
+                ["Grounding with Google Search", "不提供", "Gemini 3 及更新模型每月共享 5,000 次免费请求，超额 $14 / 千次（每日上限 1,500 次）。"],
+                ["Grounding with Google Maps", "不提供", "Gemini 3 及更新模型每月共享 5,000 次免费查询，超额 $14 / 千次。"]
+              ]
+            },
+            {
+              "label": "Priority",
+              "unit": "",
+              "headers": [
+                "Feature",
+                "Free Tier",
+                "Paid Tier, per 1M tokens in USD"
+              ],
+              "rows": [
+                ["Input price", "免费", "$0.90 (text / image / video) $1.80 (audio)"],
+                ["Output price (including thinking tokens)", "免费", "$5.40"],
+                ["Context caching price", "免费", "$0.09 (text / image / video) $0.18 (audio) $1.80 / 1,000,000 tokens per hour (storage price)"],
+                ["Grounding with Google Search", "不提供", "Gemini 3 及更新模型每月共享 5,000 次免费请求，超额 $14 / 千次（每日上限 1,500 次）。"],
+                ["Grounding with Google Maps", "不提供", "Gemini 3 及更新模型每月共享 5,000 次免费查询，超额 $14 / 千次。"]
+              ]
+            }
+          ]
+        },
+        {
+          "title": "Gemini 3 Pro Image (Nano Banana Pro) 🍌",
+          "id": "gemini-3-pro-image",
+          "aliases": [
+            "gemini-3-pro-image"
+          ],
+          "tables": [
+            {
+              "label": "Standard",
+              "unit": "",
+              "headers": [
+                "Feature",
+                "Free Tier",
+                "Paid Tier, per 1M tokens in USD"
+              ],
+              "rows": [
+                ["Input price", "不提供", "$2.00 (text/image), equivalent to $0.0011 per image"],
+                ["Output price", "不提供", "$12.00 (text and thinking) $120.00 (images) Equivalent to $0.134 per 1K/2K image and $0.24 per 4K image"],
+                ["Grounding with Google Search", "不提供", "Gemini 3 及更新模型每月共享 5,000 次免费请求，超额 $14 / 千次（每日上限 1,500 次）。"]
+              ]
+            }
+          ]
+        },
+        {
+          "title": "Gemini 2.5 Flash-Lite",
+          "id": "gemini-2.5-flash-lite",
+          "aliases": [
+            "gemini-2.5-flash-lite"
+          ],
+          "tables": [
+            {
+              "label": "Standard",
+              "unit": "",
+              "headers": [
+                "Feature",
+                "Free Tier",
+                "Paid Tier, per 1M tokens in USD"
+              ],
+              "rows": [
+                ["Input price (text, image, video)", "免费", "$0.10 (text / image / video) $0.30 (audio)"],
+                ["Output price (including thinking tokens)", "免费", "$0.40"],
+                ["Context caching price", "不提供", "$0.01 (text / image / video) $0.03 (audio) $1.00 / 1,000,000 tokens per hour (storage price)"],
+                ["Grounding with Google Search", "免费, up to 500 RPD (limit shared with Flash RPD)", "1,500 RPD (free, limit shared with Flash RPD), then $35 / 1,000 grounded prompts"],
+                ["Grounding with Google Maps", "500 RPD", "1,500 RPD (free), then $25 / 1,000 grounded prompts"]
+              ]
+            },
+            {
+              "label": "Batch",
+              "unit": "",
+              "headers": [
+                "Feature",
+                "Free Tier",
+                "Paid Tier, per 1M tokens in USD"
+              ],
+              "rows": [
+                ["Input price (text, image, video)", "不提供", "$0.05 (text / image / video) $0.15 (audio)"],
+                ["Output price (including thinking tokens)", "不提供", "$0.20"],
+                ["Context caching price", "不提供", "$0.01 (text / image / video) $0.03 (audio) $1.00 / 1,000,000 tokens per hour (storage price)"],
+                ["Grounding with Google Search", "不提供", "1,500 RPD (free, limit shared with Flash RPD), then $35 / 1,000 grounded prompts"],
+                ["Grounding with Google Maps", "不提供", "不提供"]
+              ]
+            },
+            {
+              "label": "Flex",
+              "unit": "",
+              "headers": [
+                "Feature",
+                "Free Tier",
+                "Paid Tier, per 1M tokens in USD"
+              ],
+              "rows": [
+                ["Input price (text, image, video)", "不提供", "$0.05 (text / image / video) $0.15 (audio)"],
+                ["Output price (including thinking tokens)", "不提供", "$0.20"],
+                ["Context caching price", "不提供", "$0.01 (text / image / video) $0.03 (audio) $1.00 / 1,000,000 tokens per hour (storage price)"],
+                ["Grounding with Google Search", "不提供", "1,500 RPD (free, limit shared with Flash RPD), then $35 / 1,000 grounded prompts"],
+                ["Grounding with Google Maps", "不提供", "不提供"]
+              ]
+            },
+            {
+              "label": "Priority",
+              "unit": "",
+              "headers": [
+                "Feature",
+                "Free Tier",
+                "Paid Tier, per 1M tokens in USD"
+              ],
+              "rows": [
+                ["Input price (text, image, video)", "免费", "$0.18 (text / image / video) $0.54 (audio)"],
+                ["Output price (including thinking tokens)", "免费", "$0.72"],
+                ["Context caching price", "不提供", "$0.018 (text / image / video) $0.054 (audio) $1.80 / 1,000,000 tokens per hour (storage price)"],
+                ["Grounding with Google Search", "免费, up to 500 RPD (limit shared with Flash RPD)", "1,500 RPD (free, limit shared with Flash RPD), then $35 / 1,000 grounded prompts"],
+                ["Grounding with Google Maps", "500 RPD", "1,500 RPD (free), then $25 / 1,000 grounded prompts"]
+              ]
+            }
+          ]
+        },
+        {
+          "title": "Gemini 2.5 Flash Native Audio (Live API)",
+          "id": "gemini-2.5-flash-native-audio",
+          "aliases": [
+            "gemini-2.5-flash-native-audio-preview-12-2025"
+          ],
+          "tables": [
+            {
+              "label": "公开费率",
+              "unit": "",
+              "headers": [
+                "Feature",
+                "Free Tier",
+                "Paid Tier, per 1M tokens in USD"
+              ],
+              "rows": [
+                ["Input price", "免费", "$0.50 (text) $3.00 (audio / video)"],
+                ["Output price (including thinking tokens)", "免费", "$2.00 (text) $12.00 (audio)"]
+              ]
+            }
+          ]
+        },
+        {
+          "title": "Gemini 2.5 Flash Image (Nano Banana) 🍌",
+          "id": "gemini-2.5-flash-image",
+          "aliases": [
+            "gemini-2.5-flash-image"
+          ],
+          "tables": [
+            {
+              "label": "Standard",
+              "unit": "",
+              "headers": [
+                "Feature",
+                "Free Tier",
+                "Paid Tier, per 1M tokens in USD"
+              ],
+              "rows": [
+                ["Input price", "不提供", "$0.30 (text / image)"],
+                ["Output price", "不提供", "$0.039 per image"]
+              ]
+            },
+            {
+              "label": "Batch",
+              "unit": "",
+              "headers": [
+                "Feature",
+                "Free Tier",
+                "Paid Tier, per 1M tokens in USD"
+              ],
+              "rows": [
+                ["Input price", "不提供", "$0.15 (text / image)"],
+                ["Output price", "不提供", "$0.0195 per image"]
+              ]
+            },
+            {
+              "label": "Flex",
+              "unit": "",
+              "headers": [
+                "Feature",
+                "Free Tier",
+                "Paid Tier, per 1M tokens in USD"
+              ],
+              "rows": [
+                ["Input price", "不提供", "$0.15 (text / image)"],
+                ["Output price", "不提供", "$0.0195 per image"]
+              ]
+            },
+            {
+              "label": "Priority",
+              "unit": "",
+              "headers": [
+                "Feature",
+                "Free Tier",
+                "Paid Tier, per 1M tokens in USD"
+              ],
+              "rows": [
+                ["Input price", "不提供", "$0.54 (text / image)"],
+                ["Output price", "不提供", "$0.0702 per image"]
+              ]
+            }
+          ]
+        },
+        {
+          "title": "Gemini 2.5 Flash Preview TTS",
+          "id": "gemini-2.5-flash-preview-tts",
+          "aliases": [
+            "gemini-2.5-flash-preview-tts"
+          ],
+          "tables": [
+            {
+              "label": "Standard",
+              "unit": "",
+              "headers": [
+                "Feature",
+                "Free Tier",
+                "Paid Tier, per 1M tokens in USD"
+              ],
+              "rows": [
+                ["Input price", "免费", "$0.50 (text)"],
+                ["Output price", "免费", "$10.00 (audio)"]
+              ]
+            },
+            {
+              "label": "Batch",
+              "unit": "",
+              "headers": [
+                "Feature",
+                "Free Tier",
+                "Paid Tier, per 1M tokens in USD"
+              ],
+              "rows": [
+                ["Input price", "不提供", "$0.25 (text)"],
+                ["Output price", "不提供", "$5.00 (audio)"]
+              ]
+            }
+          ]
+        },
+        {
+          "title": "Gemini 2.5 Pro Preview TTS",
+          "id": "gemini-2.5-pro-preview-tts",
+          "aliases": [
+            "gemini-2.5-pro-preview-tts"
+          ],
+          "tables": [
+            {
+              "label": "Standard",
+              "unit": "",
+              "headers": [
+                "Feature",
+                "Free Tier",
+                "Paid Tier, per 1M tokens in USD"
+              ],
+              "rows": [
+                ["Input price", "不提供", "$1.00 (text)"],
+                ["Output price", "不提供", "$20.00 (audio)"]
+              ]
+            },
+            {
+              "label": "Batch",
+              "unit": "",
+              "headers": [
+                "Feature",
+                "Free Tier",
+                "Paid Tier, per 1M tokens in USD"
+              ],
+              "rows": [
+                ["Input price", "不提供", "$0.50 (text)"],
+                ["Output price", "不提供", "$10.00 (audio)"]
+              ]
+            }
+          ]
+        },
+        {
+          "title": "Lyria 3.5",
+          "id": "lyria-3-5",
+          "aliases": [
+            "lyria-3.5"
+          ],
+          "tables": [
+            {
+              "label": "公开费率",
+              "unit": "",
+              "headers": [
+                "Feature",
+                "Free Tier",
+                "Paid Tier, per request in USD"
+              ],
+              "rows": [
+                ["Lyria 3.5 (Full Song)", "不提供", "$0.08 per song"]
+              ]
+            }
+          ]
+        },
+        {
+          "title": "Lyria 3",
+          "id": "lyria-3",
+          "aliases": [
+            "lyria-3-clip-preview",
+            "lyria-3-pro-preview"
+          ],
+          "tables": [
+            {
+              "label": "公开费率",
+              "unit": "",
+              "headers": [
+                "Feature",
+                "Free Tier",
+                "Paid Tier, per request in USD"
+              ],
+              "rows": [
+                ["Lyria 3 Clip Preview (30s)", "不提供", "$0.04 per song"],
+                ["Lyria 3 Pro Preview (Full Song)", "不提供", "$0.08 per song"]
+              ]
+            }
+          ]
+        },
+        {
+          "title": "Gemini Decision 1",
+          "id": "gemini-decision",
+          "aliases": [
+            "gemini-decision-1"
+          ],
+          "tables": [
+            {
+              "label": "Standard",
+              "unit": "",
+              "headers": [
+                "Feature",
+                "Free Tier",
+                "Paid Tier, per 1M tokens in USD"
+              ],
+              "rows": [
+                ["Input price (text, image, video, audio, PDF)", "免费", "$0.10"],
+                ["Output price", "Not applicable (0 output tokens)", "Not applicable (0 output tokens)"],
+                ["Context caching price", "不提供", "不提供"]
+              ]
+            }
+          ]
+        },
+        {
+          "title": "Gemini Embedding 2",
+          "id": "gemini-embedding-2",
+          "aliases": [
+            "gemini-embedding-2"
+          ],
+          "tables": [
+            {
+              "label": "Standard",
+              "unit": "",
+              "headers": [
+                "Feature",
+                "Free Tier",
+                "Paid Tier, per 1M tokens in USD"
+              ],
+              "rows": [
+                ["Text input price", "免费", "$0.20"],
+                ["Image input price", "免费", "$0.45 ($0.00012 per image)"],
+                ["Audio input price", "免费", "$6.50 ($0.00016 per second)"],
+                ["Video input price", "免费", "$12.00 ($0.00079 per frame)"]
+              ]
+            },
+            {
+              "label": "Batch",
+              "unit": "",
+              "headers": [
+                "Feature",
+                "Free Tier",
+                "Paid Tier, per 1M tokens in USD"
+              ],
+              "rows": [
+                ["Text input price", "不提供", "$0.10"],
+                ["Image input price", "不提供", "$0.225 ($0.00006 per image)"],
+                ["Audio input price", "不提供", "$3.25 ($0.00008 per second)"],
+                ["Video input price", "不提供", "$6.00 ($0.000395 per frame)"]
+              ]
+            }
+          ]
+        },
+        {
+          "title": "Gemini Embedding",
+          "id": "gemini-embedding",
+          "aliases": [
+            "gemini-embedding-001"
+          ],
+          "tables": [
+            {
+              "label": "Standard",
+              "unit": "",
+              "headers": [
+                "Feature",
+                "Free Tier",
+                "Paid Tier, per 1M tokens in USD"
+              ],
+              "rows": [
+                ["Input price", "免费", "$0.15"]
+              ]
+            },
+            {
+              "label": "Batch",
+              "unit": "",
+              "headers": [
+                "Feature",
+                "Free Tier",
+                "Paid Tier, per 1M tokens in USD"
+              ],
+              "rows": [
+                ["Input price", "不提供", "$0.075"]
+              ]
+            }
+          ]
+        },
+        {
+          "title": "Gemini Robotics ER 2 Preview",
+          "id": "gemini-robotics-er-2",
+          "aliases": [
+            "gemini-robotics-er-2-preview"
+          ],
+          "tables": [
+            {
+              "label": "Standard",
+              "unit": "",
+              "headers": [
+                "Feature",
+                "Free Tier",
+                "Paid Tier, per 1M tokens in USD"
+              ],
+              "rows": [
+                ["Input price", "免费", "$1.00 (text / image / video / audio) through December 31, 2026. $2.00 (text / image / video / audio) starting January 1, 2027."],
+                ["Output price (including thinking tokens)", "免费", "$5.00 through December 31, 2026. $10.00 starting January 1, 2027."],
+                ["Context caching price", "不提供", "$0.10 through December 31, 2026. $0.20 starting January 1, 2027. $0.50 / 1,000,000 tokens per hour (storage price) through December 31, 2026. $1.00 / 1,000,000 tokens per hour (storage price) starting January 1, 2027."],
+                ["Grounding with Google Search", "不提供", "Gemini 3 及更新模型每月共享 5,000 次免费请求，超额 $14 / 千次（每日上限 1,500 次）。"]
+              ]
+            },
+            {
+              "label": "Batch",
+              "unit": "",
+              "headers": [
+                "Feature",
+                "Free Tier",
+                "Paid Tier, per 1M tokens in USD"
+              ],
+              "rows": [
+                ["Input price", "不提供", "$0.50 (text / image / video / audio) through December 31, 2026. $1.00 (text / image / video / audio) starting January 1, 2027."],
+                ["Output price (including thinking tokens)", "不提供", "$2.50 through December 31, 2026. $5.00 starting January 1, 2027."],
+                ["Context caching price", "不提供", "$0.05 through December 31, 2026. $0.10 starting January 1, 2027. $0.50 / 1,000,000 tokens per hour (storage price) through December 31, 2026. $1.00 / 1,000,000 tokens per hour (storage price) starting January 1, 2027."],
+                ["Grounding with Google Search", "不提供", "Gemini 3 及更新模型每月共享 5,000 次免费请求，超额 $14 / 千次（每日上限 1,500 次）。"]
+              ]
+            }
+          ]
+        },
+        {
+          "title": "Gemini Robotics ER 2 Streaming Preview",
+          "id": "gemini-robotics-er-2-streaming",
+          "aliases": [
+            "gemini-robotics-er-2-streaming-preview"
+          ],
+          "tables": [
+            {
+              "label": "Standard",
+              "unit": "",
+              "headers": [
+                "Feature",
+                "Free Tier",
+                "Paid Tier, per 1M tokens in USD"
+              ],
+              "rows": [
+                ["Input price", "免费", "$1.00 (text / image / video / audio) through December 31, 2026. $2.00 (text / image / video / audio) starting January 1, 2027."],
+                ["Output price", "免费", "$5.00 through December 31, 2026. $10.00 starting January 1, 2027."],
+                ["Grounding with Google Search", "不提供", "Gemini 3 及更新模型每月共享 5,000 次免费请求，超额 $14 / 千次（每日上限 1,500 次）。"]
+              ]
+            }
+          ]
+        },
+        {
+          "title": "Gemma 4",
+          "id": "gemma-4",
+          "aliases": [],
+          "tables": [
+            {
+              "label": "公开费率",
+              "unit": "",
+              "headers": [
+                "Feature",
+                "Free Tier",
+                "Paid Tier, per 1M tokens in USD"
+              ],
+              "rows": [
+                ["Input price", "免费", "不提供"],
+                ["Output price", "免费", "不提供"],
+                ["Context caching price", "免费", "不提供"],
+                ["Context caching (storage)", "免费", "不提供"],
+                ["Tuning price", "不提供", "不提供"],
+                ["Grounding with Google Search", "不提供", "不提供"]
+              ]
+            }
+          ]
+        },
+        {
+          "title": "Pricing for tools",
+          "id": "pricing-for-tools",
+          "aliases": [],
+          "tables": [
+            {
+              "label": "公开费率",
+              "unit": "",
+              "headers": [
+                "Feature",
+                "Free Tier",
+                "Paid Tier, per 1M tokens in USD"
+              ],
+              "rows": [
+                ["Google Search", "500 RPD free (limit shared for Flash and Flash-Lite). 不提供 for Pro.", "Gemini 2.5 models: 1,500 RPD free (limit shared for Flash and Flash-Lite). Then $35 / 1,000 grounded prompts Gemini 3 and newer models: 5,000 free search requests per month (shared across all Gemini 3 and newer models), then $14 per 1,000 requests. (Subject to a default daily cap of 1,500 requests per day (RPD) per project on the Gemini Developer API.)"],
+                ["Google Maps", "500 RPD 不提供 for Pro.", "Gemini 2.5 models: 1,500 RPD free (limit shared for Flash and Flash-Lite) 10,000 RPD free for Pro. Then $25 / 1,000 grounded prompts Gemini 3 and newer models: Gemini 3 及更新模型每月共享 5,000 次免费查询，超额 $14 / 千次。"],
+                ["Code execution", "免费", "Code execution is billed at the standard token rates for the selected model. Costs are determined solely by tool usage; no charges accrue for session runtime. Generated code and execution results are billed as Output tokens when created, and as Input tokens when used by the model in its iterative reasoning process."],
+                ["URL context", "免费", "Charged as input tokens per model pricing."],
+                ["Computer use", "不提供", "Charged as regular tokens per model pricing (e.g., standard Gemini 3.8 Flash pricing)."],
+                ["File search", "免费", "Charged for embeddings at Gemini Embedding ($0.15 / 1M tokens) or Gemini Embedding 2 rates. Retrieved document tokens charged as regular tokens per model pricing."],
+                ["Tool retrieval", "免费", "No separate charge. The deferred tool list, the tool search instructions, and loaded tool schemas are charged as input tokens per model pricing. Each server-side tool search runs an extra model call whose prompt is reported as tool-use tokens and charged at the input token rate."],
+                ["Custom Tools endpoint (Gemini 3.1 Pro Preview)", "不提供", "Same as Gemini 3.1 Pro Preview pricing"]
+              ]
+            }
+          ]
+        },
+        {
+          "title": "Pricing for agents",
+          "id": "pricing-for-agents",
+          "aliases": [],
+          "tables": [
+            {
+              "label": "公开费率",
+              "unit": "",
+              "headers": [
+                "Feature",
+                "Model",
+                "Tools"
+              ],
+              "rows": [
+                ["Gemini Deep Research agent", "All model inference is charged at standard Gemini list rates, including input, output, and intermediate input / reasoning tokens generated during agentic loops.", "Tool usage fees apply per existing pricing structure, maintaining standard distinctions for Search Grounding (retrieved tokens excluded) versus Url_context / File Search (retrieved tokens included in all other tools)."],
+                ["Managed agents in Gemini API", "All model inference is charged at standard Gemini list rates, including input, output, and intermediate input / reasoning tokens generated during agentic loops.", "Environment compute (CPU, memory, sandbox execution) is not billed during the preview period."],
+                ["Antigravity Agent", "All model inference is charged at standard Gemini list rates, including input, output, and intermediate input / reasoning tokens generated during agentic loops.", "Environment compute (CPU, memory, sandbox execution) is not billed during the preview period."]
+              ]
+            }
+          ]
+        },
+        {
+          "title": "Gemini 2.5 Flash（历史兼容费率）",
+          "id": "gemini-2.5-flash",
+          "aliases": [],
+          "tables": [
+            {
+              "label": "Standard",
+              "unit": "历史公开费率，仅供核对旧配置；不在本次官方主价目表中",
+              "headers": [
+                "项目",
+                "付费层 · USD / 百万 Token"
+              ],
+              "rows": [
+                ["Input price", "$0.30（文本、图像、视频）/ $1.00（音频）"],
+                ["Output price (including thinking tokens)", "$2.50"],
+                ["Context caching price", "$0.03（文本、图像、视频）/ $0.10（音频）；存储 $1.00 / 百万 Token / 小时"]
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    "deepseek": {
+      "name": "DeepSeek",
+      "source": "https://api-docs.deepseek.com/quick_start/pricing/",
+      "notes": [
+        "峰时为周一至周五 UTC 01:00–04:00、06:00–10:00，中国法定节假日采用非峰时费率。",
+        "deepseek-v4-flash 和 deepseek-v4-flash-vision-exp 别名按 deepseek-flash 收费。",
+        "自 2026-11-18 12:00（北京时间）起，模型内置搜索和抓取不收工具调用费，返回结果作为输入 Token 计费。独立 API 仍按请求计费。"
+      ],
+      "sections": [
+        {
+          "title": "DeepSeek Flash 与 V4 Pro",
+          "tables": [
+            {
+              "label": "公开费率",
+              "unit": "",
+              "headers": [
+                "项目",
+                "deepseek-flash",
+                "deepseek-v4-pro"
+              ],
+              "rows": [
+                ["PRICING(2) · 1M INPUT TOKENS (CACHE HIT) · OFF-PEAK", "$0.003", "$0.022"],
+                ["PRICING(2) · 1M INPUT TOKENS (CACHE HIT) · PEAK", "$0.006", "$0.044"],
+                ["PRICING(2) · 1M INPUT TOKENS (CACHE MISS) · OFF-PEAK", "$0.15", "$0.66"],
+                ["PRICING(2) · 1M INPUT TOKENS (CACHE MISS) · PEAK", "$0.3", "$1.32"],
+                ["PRICING(2) · 1M OUTPUT TOKENS · OFF-PEAK", "$0.6", "$1.98"],
+                ["PRICING(2) · 1M OUTPUT TOKENS · PEAK", "$1.2", "$3.96"]
+              ]
+            }
+          ]
+        },
+        {
+          "title": "搜索与网页抓取",
+          "tables": [
+            {
+              "label": "公开费率",
+              "unit": "",
+              "headers": [
+                "Item",
+                "Unit",
+                "Price"
+              ],
+              "rows": [
+                ["Search API (text)", "Per 1,000 successful requests", "$0.75"],
+                ["Fetch API", "Per 1,000 successful requests", "$0.75"]
+              ]
+            }
+          ]
+        },
+        {
+          "title": "文件解析与 OCR",
+          "tables": [
+            {
+              "label": "公开费率",
+              "unit": "",
+              "headers": [
+                "Item",
+                "Unit",
+                "Price"
+              ],
+              "rows": [
+                ["File parsing, OCR API", "Per 1,000 pages", "$0.225"]
+              ]
+            }
+          ]
+        },
+        {
+          "title": "语音 API",
+          "tables": [
+            {
+              "label": "公开费率",
+              "unit": "",
+              "headers": [
+                "API",
+                "Unit",
+                "List price",
+                "Limited-time price (50% off)"
+              ],
+              "rows": [
+                ["Text to Speech (TTS)", "Per 10,000 characters", "$0.45", "$0.225"],
+                ["Speech to Text (ASR)", "Per hour of audio", "$0.116", "$0.058"]
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  }
+}
