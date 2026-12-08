@@ -1026,26 +1026,33 @@
                 setMailSyncStatus('本地存储未启用');
                 return false;
             }
+            const context = options.context || { ...getCurrentMailboxContext(), viewSeq: mailboxViewSeq };
+            const aggregated = context.aggregated === true;
             try {
-                const top = Number.isFinite(Number(options.top))
+                const requestedTop = Number.isFinite(Number(options.top))
                     ? Math.max(1, Number(options.top))
                     : getEmailFetchTop();
-                const response = await fetchWithTimeout(
-                    buildEmailListRequestUrl(email, {
-                        source: 'local',
-                        folder: currentFolder,
-                        skip: 0,
-                        top,
-                        keyword: resolveEmailListKeyword()
-                    }),
-                    {
-                        timeoutMs: EMAIL_LIST_REQUEST_TIMEOUT_MS,
-                        timeoutMessage: '读取本地保留邮件超时'
-                    }
-                );
+                // The aggregated endpoint limits a local page to 50 rows.
+                const top = aggregated ? Math.min(requestedTop, 50) : requestedTop;
+                const query = {
+                    source: 'local',
+                    folder: context.folder,
+                    skip: 0,
+                    top,
+                    keyword: resolveEmailListKeyword()
+                };
+                const url = aggregated ? buildAggregatedEmailsUrl(query) : buildEmailListRequestUrl(email, query);
+                const response = await fetchWithTimeout(url, {
+                    cache: 'no-store',
+                    timeoutMs: EMAIL_LIST_REQUEST_TIMEOUT_MS,
+                    timeoutMessage: '读取本地保留邮件超时'
+                });
                 const data = await response.json();
+                if (!isCurrentMailboxContext(context)) {
+                    return false;
+                }
                 const retainedEmails = Array.isArray(data.emails) ? data.emails : [];
-                if (!data.success || retainedEmails.length === 0) {
+                if (!data.success || (!options.acceptEmpty && retainedEmails.length === 0)) {
                     return false;
                 }
 
@@ -1053,14 +1060,17 @@
                     applyMergedRemoteEmailSync(cacheKey, data, {
                         method: 'local',
                         methodLabel: data.method || 'Local Retention',
-                        folder: currentFolder
+                        folder: context.folder
                     });
                     return true;
                 }
 
                 applyEmailListResponse(cacheKey, data, {
-                    method: 'local',
-                    methodLabel: data.method || 'Local Retention'
+                    method: aggregated ? 'aggregated' : 'local',
+                    methodLabel: data.method || 'Local Retention',
+                    aggregated,
+                    requestSkip: 0,
+                    requestTop: top,
                 });
                 return true;
             } catch (error) {
@@ -1136,6 +1146,7 @@
                     : requestUrl,
                 {
                     method: options.progressId ? 'POST' : 'GET',
+                    ...(options.source === 'local' ? { cache: 'no-store' } : {}),
                     timeoutMs: EMAIL_LIST_REQUEST_TIMEOUT_MS,
                     timeoutMessage: '获取邮件超时，请检查网络、代理或账号配置后重试'
                 }
@@ -1280,7 +1291,8 @@
             const context = {
                 account: aggregated ? AGGREGATED_INBOX_ACCOUNT_KEY : email,
                 folder: currentFolder,
-                aggregated
+                aggregated,
+                viewSeq: mailboxViewSeq,
             };
             const cacheAccountKey = aggregated
                 ? getAggregatedInboxCacheAccountKey()
@@ -1298,12 +1310,14 @@
             if (cache) {
                 applyEmailListCache(cache, { scheduleLoadCheck: false });
                 if (
-                    !aggregated
-                    && typeof shouldHydrateEmailListFromLocalRetention === 'function'
-                    && shouldHydrateEmailListFromLocalRetention(cache)
+                    isNormalMailLocalRetentionEnabled()
+                    && (aggregated || isNormalMailboxListRequest())
                 ) {
+                    const mergeWithCurrentList = !aggregated && shouldHydrateEmailListFromLocalRetention(cache);
                     await tryRenderLocalRetainedEmails(email, cacheKey, {
-                        mergeWithCurrentList: true,
+                        context,
+                        mergeWithCurrentList,
+                        acceptEmpty: !mergeWithCurrentList && isNormalMailRetentionCache(cache),
                         top: Math.max(
                             getEmailFetchTop(),
                             Array.isArray(currentEmails) ? currentEmails.length : 0

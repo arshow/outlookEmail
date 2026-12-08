@@ -106,10 +106,8 @@
             `;
             document.getElementById('emailDetailToolbar').style.display = 'none';
 
-            // 无前端缓存时：本地保留则拼本地；否则空着等手动刷新（不自动打远程）
-            if (!cache) {
-                loadEmails(AGGREGATED_INBOX_ACCOUNT_KEY);
-            }
+            // 前端缓存可先显示，进入聚合时仍读取本地最新邮件。
+            loadEmails(AGGREGATED_INBOX_ACCOUNT_KEY);
         }
 
         // 选择账号

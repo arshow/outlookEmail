@@ -1959,7 +1959,7 @@
             document.getElementById('emailDetailToolbar').style.display = 'none';
 
             // 切换文件夹后自动刷新对应列表
-            if (currentAccount && !isTempEmailGroup && !cache) {
+            if (currentAccount && !isTempEmailGroup && (!cache || isNormalMailLocalRetentionEnabled())) {
                 loadEmails(currentAccount);
             }
             if (currentEmailStatusFilter !== 'all' && typeof hydrateEmailStatusFilterIfNeeded === 'function') {
