@@ -545,6 +545,15 @@ textarea:focus {
   padding-top: 12px;
 }
 
+.remote-images-notice {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 0 0 8px;
+  font-size: 12px;
+}
+
 .mail-frame {
   width: 100%;
   min-height: 360px;

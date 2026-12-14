@@ -3865,6 +3865,8 @@
             trustCheckbox.checked = false;
             isTrustedMode = false;
             updateTrustToggleState(trustCheckbox);
+            syncRemoteImageToggle();
+            resetRemoteImagesAllowance();
 
             // 显示工具栏
             document.getElementById('emailDetailToolbar').style.display = 'flex';
@@ -3951,9 +3953,114 @@
             }
         }
 
+        const BLOCK_REMOTE_IMAGES_STORAGE_KEY = 'outlook_block_remote_images';
+        let remoteImagesMessageKey = null;
+        let remoteImagesEmail = null;
+        let remoteImagesAllowed = false;
+        let remoteImageBlockingOverride = null;
+        let remoteImageStorageListening = false;
+
+        function remoteImageMessageKey(email) {
+            return [
+                getEmailAccountAddress(email) || (!isAggregatedInboxMode() ? currentAccount : '') || '',
+                email?.folder || currentFolder || '',
+                email?.id || ''
+            ].join('\n');
+        }
+
+        function isRemoteImageBlockingEnabled() {
+            if (remoteImageBlockingOverride !== null) return remoteImageBlockingOverride;
+            try {
+                return localStorage.getItem(BLOCK_REMOTE_IMAGES_STORAGE_KEY) === 'true';
+            } catch (error) {
+                return false;
+            }
+        }
+
+        function resetRemoteImagesAllowance() {
+            remoteImagesMessageKey = null;
+            remoteImagesEmail = null;
+            remoteImagesAllowed = false;
+            if (document.getElementById('fullscreenEmailModal')?.classList.contains('show')) {
+                closeFullscreenEmail();
+            }
+            document.getElementById('fullscreenEmailContent')?.replaceChildren();
+        }
+
+        function rerenderRemoteImagesEmail() {
+            if (document.getElementById('fullscreenEmailModal')?.classList.contains('show')) closeFullscreenEmail();
+            document.getElementById('fullscreenEmailContent')?.replaceChildren();
+            if (!remoteImagesEmail || !document.getElementById('emailBodyFrame')) return;
+            renderEmailDetail(remoteImagesEmail);
+        }
+
+        function syncRemoteImageToggle() {
+            if (!remoteImageStorageListening) {
+                remoteImageStorageListening = true;
+                window.addEventListener('storage', (event) => {
+                    if (event.key !== BLOCK_REMOTE_IMAGES_STORAGE_KEY && event.key !== null) return;
+                    remoteImageBlockingOverride = null;
+                    syncRemoteImageToggle();
+                    if (!isRemoteImageBlockingEnabled()) return;
+                    remoteImagesAllowed = false;
+                    rerenderRemoteImagesEmail();
+                });
+            }
+            const checkbox = document.getElementById('blockRemoteImagesCheckbox');
+            if (!checkbox) return;
+            checkbox.checked = isRemoteImageBlockingEnabled();
+            updateTrustToggleState(checkbox);
+        }
+
+        function toggleRemoteImageBlocking(checkbox) {
+            try {
+                localStorage.setItem(BLOCK_REMOTE_IMAGES_STORAGE_KEY, String(checkbox.checked));
+                remoteImageBlockingOverride = null;
+            } catch (error) {
+                remoteImageBlockingOverride = checkbox.checked;
+                showToast('设置未能保存，只在当前页面生效', 'warning');
+            }
+            updateTrustToggleState(checkbox);
+            remoteImagesAllowed = false;
+            rerenderRemoteImagesEmail();
+        }
+
+        function emailBodyPurifyConfig() {
+            if (isTrustedMode || typeof DOMPurify === 'undefined' || !DOMPurify.sanitize) return null;
+            return {
+                FORCE_BODY: true,
+                ALLOWED_TAGS: ['a', 'b', 'i', 'u', 'strong', 'em', 'p', 'br', 'div', 'span', 'img', 'picture', 'source', 'style', 'table', 'tr', 'td', 'th', 'thead', 'tbody', 'ul', 'ol', 'li', 'h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'blockquote', 'pre', 'code'],
+                ALLOWED_ATTR: ['href', 'src', 'srcset', 'sizes', 'media', 'type', 'background', 'alt', 'title', 'style', 'class', 'width', 'height', 'align', 'border', 'cellpadding', 'cellspacing'],
+                ALLOW_DATA_ATTR: false,
+                FORBID_TAGS: ['script', 'iframe', 'object', 'embed', 'form', 'input', 'button'],
+                FORBID_ATTR: ['onerror', 'onload', 'onclick', 'onmouseover', 'onfocus', 'onblur']
+            };
+        }
+
+        function showRemoteImagesNotice(iframe, blockedCount) {
+            if (!iframe || !blockedCount) return;
+            const notice = document.createElement('div');
+            notice.className = 'remote-images-notice';
+            notice.innerHTML = `<span>已拦截 ${blockedCount} 处远程图片或样式</span><button type="button">加载此封图片</button>`;
+            notice.querySelector('button').addEventListener('click', () => {
+                remoteImagesAllowed = true;
+                renderEmailDetail(remoteImagesEmail);
+            });
+            iframe.before(notice);
+        }
+
         // 渲染邮件详情
         function renderEmailDetail(email) {
             cleanupNormalDetailIframeResizeResources();
+            const messageKey = remoteImageMessageKey(email);
+            if (remoteImagesMessageKey !== messageKey) {
+                remoteImagesMessageKey = messageKey;
+                remoteImagesAllowed = false;
+                if (document.getElementById('fullscreenEmailModal')?.classList.contains('show')) closeFullscreenEmail();
+                document.getElementById('fullscreenEmailContent')?.replaceChildren();
+            }
+            remoteImagesEmail = email;
+            syncRemoteImageToggle();
             const container = document.getElementById('emailDetail');
             const compactMobileMeta = typeof isMobileLayout === 'function' && isMobileLayout();
 
@@ -4033,20 +4140,25 @@
                 const iframe = document.getElementById('emailBodyFrame');
                 if (iframe) {
                     const inlineImageOptions = getEmailPrivacyInlineImageOptions(email);
-                    const bodyHtml = rewriteEmailHtmlInlineImages(email.body || '', email, inlineImageOptions);
-                    const sanitize = isTrustedMode || typeof DOMPurify === 'undefined' || !DOMPurify.sanitize
+                    const purifyConfig = emailBodyPurifyConfig();
+                    const blockRemote = isRemoteImageBlockingEnabled() && !remoteImagesAllowed && window.RemoteContentPolicy;
+                    let bodyHtml = email.body || '';
+                    let blockedRemoteCount = 0;
+                    if (blockRemote) {
+                        const blocked = RemoteContentPolicy.blockRemoteContent(bodyHtml, purifyConfig);
+                        bodyHtml = blocked.html;
+                        blockedRemoteCount = blocked.blocked;
+                    }
+                    bodyHtml = rewriteEmailHtmlInlineImages(bodyHtml, email, inlineImageOptions);
+                    const sanitize = blockRemote || !purifyConfig
                         ? undefined
-                        : html => DOMPurify.sanitize(html, {
-                        FORCE_BODY: true,
-                        ALLOWED_TAGS: ['a', 'b', 'i', 'u', 'strong', 'em', 'p', 'br', 'div', 'span', 'img', 'picture', 'source', 'style', 'table', 'tr', 'td', 'th', 'thead', 'tbody', 'ul', 'ol', 'li', 'h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'blockquote', 'pre', 'code'],
-                        ALLOWED_ATTR: ['href', 'src', 'srcset', 'sizes', 'media', 'type', 'background', 'alt', 'title', 'style', 'class', 'width', 'height', 'align', 'border', 'cellpadding', 'cellspacing'],
-                        ALLOW_DATA_ATTR: false,
-                        FORBID_TAGS: ['script', 'iframe', 'object', 'embed', 'form', 'input', 'button'],
-                        FORBID_ATTR: ['onerror', 'onload', 'onclick', 'onmouseover', 'onfocus', 'onblur']
-                    });
+                        : html => DOMPurify.sanitize(html, purifyConfig);
 
                     MailPrivacy.mount(iframe, bodyHtml, {
                         sanitize,
+                        allowExternal: !blockRemote,
+                        suppressNotice: !!blockRemote,
+                        keepRelativeImages: !!blockRemote,
                         ...inlineImageOptions,
                         style: `
                                 body {
@@ -4067,6 +4179,7 @@
                                 }
                         `
                     });
+                    showRemoteImagesNotice(iframe, blockedRemoteCount);
                 }
             }
         }
@@ -4160,6 +4273,21 @@
                     newIframe.style.backgroundColor = '#ffffff';
                     newIframe.setAttribute('sandbox', 'allow-same-origin allow-popups allow-popups-to-escape-sandbox');
 
+                    const notice = emailBody.querySelector('.remote-images-notice');
+                    if (notice) {
+                        const noticeClone = notice.cloneNode(true);
+                        const loadButton = noticeClone.querySelector('button');
+                        if (loadButton) {
+                            loadButton.addEventListener('click', () => {
+                                remoteImagesAllowed = true;
+                                renderEmailDetail(remoteImagesEmail);
+                                const fresh = document.getElementById('emailBodyFrame');
+                                if (fresh) MailPrivacy.cloneView(fresh, newIframe);
+                                noticeClone.remove();
+                            });
+                        }
+                        content.appendChild(noticeClone);
+                    }
                     content.appendChild(newIframe);
                     MailPrivacy.cloneView(iframe, newIframe);
 
@@ -5378,3 +5506,5 @@
                 showToast('取消导出失败', 'error');
             }
         }
+
+        syncRemoteImageToggle();

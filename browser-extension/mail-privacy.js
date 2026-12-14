@@ -100,7 +100,14 @@
                 imageSources.add(local.protocol === 'blob:' ? 'blob:' : local.origin + path);
                 return local.href;
             }
-            if (!messageBase && !/^(?:https?:)?\/\//i.test(raw)) return '';
+            if (!messageBase && !/^(?:https?:)?\/\//i.test(raw)) {
+                // 相对地址不出网。开关关闭时要能显示；拦截开启且策略已保留时也不能再删掉。
+                if ((allowExternal || options.keepRelativeImages) && raw && !raw.includes('\\')
+                    && !/^[a-z][a-z0-9+.-]*:/i.test(raw) && !raw.startsWith('//')) {
+                    return raw;
+                }
+                return '';
+            }
             const url = absoluteUrl(raw, messageBase || document.baseURI);
             if (!url || !['http:', 'https:'].includes(url.protocol)) return '';
             blocked = true;
@@ -236,6 +243,7 @@
             imageSources.add('https:');
             imageSources.add('http:');
         }
+        if (options.keepRelativeImages) imageSources.add("'self'");
         const policy = "default-src 'none'; img-src " + [...imageSources].join(' ') +
             "; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'";
         const srcdoc = '<!doctype html><html><head><meta charset="utf-8">' +
@@ -249,7 +257,7 @@
         const { srcdoc, blocked } = prepare(view.html, view.options, view.allowExternal);
         if (view.notice) view.notice.remove();
         view.notice = null;
-        if (blocked && !view.allowExternal) {
+        if (blocked && !view.allowExternal && !view.suppressNotice) {
             const notice = document.createElement('div');
             notice.className = 'mail-privacy-notice';
             notice.style.cssText = 'display:flex;align-items:center;flex-wrap:wrap;gap:.6em;padding:.5em 0;font-size:.9em;';
@@ -286,7 +294,13 @@
 
     function mount(frame, html, options = {}) {
         views.get(frame)?.notice?.remove();
-        const view = { html: String(html || ''), options, allowExternal: false, notice: null };
+        const view = {
+            html: String(html || ''),
+            options,
+            allowExternal: options.allowExternal === true,
+            suppressNotice: options.suppressNotice === true,
+            notice: null,
+        };
         views.set(frame, view);
         render(frame, view);
     }

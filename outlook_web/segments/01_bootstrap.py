@@ -772,7 +772,9 @@ INDEX_CSS_FILES = (
     'css/index/forwarding/base.css',
     'css/index/10-forwarding.css',
 )
+DOMPURIFY_JS_FILE = 'vendor/dompurify/purify.min.js'
 INDEX_JS_FILES = (
+    'js/remote-content-policy.js',
     'js/mail-privacy.js',
     'js/index/01-core.js',
     'js/index/02-groups.js',
@@ -3079,6 +3081,10 @@ def compute_static_assets_hash(relative_paths) -> str:
 
 def get_frontend_asset_hash() -> str:
     return compute_static_assets_hash(INDEX_CSS_FILES + INDEX_JS_FILES)
+
+
+def get_dompurify_asset_hash() -> str:
+    return compute_static_assets_hash((DOMPURIFY_JS_FILE,))
 
 
 def get_builtin_editorial_skin_css_path() -> Path:

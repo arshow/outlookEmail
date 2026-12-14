@@ -1409,6 +1409,29 @@
             margin: 0;
         }
 
+        .remote-images-notice {
+            display: flex;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 8px 12px;
+            margin-bottom: 12px;
+            padding: 8px 12px;
+            border: 1px solid rgba(234, 179, 8, 0.45);
+            border-radius: 8px;
+            background: rgba(250, 204, 21, 0.12);
+            font-size: 13px;
+        }
+
+        .remote-images-notice button {
+            padding: 4px 10px;
+            border: 1px solid currentColor;
+            border-radius: 6px;
+            background: none;
+            color: inherit;
+            font-size: 12px;
+            cursor: pointer;
+        }
+
         .back-btn {
             display: none;
             background: none;

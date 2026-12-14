@@ -4,6 +4,10 @@
 
   let currentView = 'mail';
   let busy = false;
+  let blockRemoteImages = false;
+  let remoteImagesAllowed = false;
+  let remoteImagesMessageId = '';
+  let lastHtmlBodyRender = null;
 
   const mailState = {
     groups: [],
@@ -1248,9 +1252,21 @@
         <div class="item-meta">${escapeHtml(formatDate(email.date || email.timestamp))}</div>
         ${normalActions}
         ${attachmentLinks ? `<div class="attachment-list">${attachmentLinks}</div>` : ''}
+        <label class="check-row"><input id="${targetId}BlockRemote" type="checkbox" ${blockRemoteImages ? 'checked' : ''}><span>不加载邮件中的远程图片</span></label>
         <div id="${targetId}Body" class="mail-body"></div>
       </div>
     `;
+    getEl(`${targetId}BlockRemote`)?.addEventListener('change', (event) => {
+      blockRemoteImages = event.target.checked;
+      remoteImagesAllowed = false;
+      Storage.setBlockRemoteImages(blockRemoteImages).catch(() => {
+        showMessage('设置未能保存，只在当前侧栏生效', 'error');
+        getEl('panelStatus').textContent = '设置未能保存，只在当前侧栏生效';
+      });
+      if (getEl(`${targetId}Body`)?.querySelector('iframe.mail-frame')) {
+        void renderBodyContent(config, `${targetId}Body`, email, context);
+      }
+    });
     void renderBodyContent(config, `${targetId}Body`, email, context);
     if (context.type === 'normal') {
       getEl(`${targetId}MarkRead`).addEventListener('click', () => markNormalMailRead(config, context.email, context.item, context.folder || 'inbox'));
@@ -1445,14 +1461,43 @@
         renderPlainBody(target, body);
         return;
       }
+      lastHtmlBodyRender = { config, targetId, email, context };
+      const messageId = String(email.id || email.message_id || '');
+      if (messageId !== remoteImagesMessageId) {
+        remoteImagesMessageId = messageId;
+        remoteImagesAllowed = false;
+      }
+      const blockRemote = blockRemoteImages && !remoteImagesAllowed && window.RemoteContentPolicy && window.DOMPurify;
+      let html = body;
+      let blockedRemoteCount = 0;
+      if (blockRemote) {
+        const blocked = window.RemoteContentPolicy.blockRemoteContent(body, {});
+        html = blocked.html;
+        blockedRemoteCount = blocked.blocked;
+      } else if (window.DOMPurify && typeof window.DOMPurify.sanitize === 'function') {
+        html = window.DOMPurify.sanitize(body, {});
+      }
       target.textContent = '';
+      if (blockedRemoteCount > 0) {
+        const notice = document.createElement('div');
+        notice.className = 'remote-images-notice';
+        notice.innerHTML = `<span>已拦截 ${blockedRemoteCount} 处远程图片或样式</span><button type="button" class="small-btn">加载此封图片</button>`;
+        notice.querySelector('button').addEventListener('click', () => {
+          remoteImagesAllowed = true;
+          void renderBodyContent(config, targetId, email, context);
+        });
+        target.appendChild(notice);
+      }
       const iframe = document.createElement('iframe');
       iframe.className = 'mail-frame';
       iframe.setAttribute('sandbox', 'allow-popups allow-popups-to-escape-sandbox');
       iframe.referrerPolicy = 'no-referrer';
       target.appendChild(iframe);
       try {
-        window.MailPrivacy.mount(iframe, body, {
+        window.MailPrivacy.mount(iframe, html, {
+          allowExternal: !blockRemote,
+          suppressNotice: true,
+          keepRelativeImages: !!blockRemote,
           inlineImagesByCid: inlineImageOptions.inlineImagesByCid,
           inlineImageAliases: inlineImageOptions.inlineImageAliases,
           style: 'body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;font-size:14px;line-height:1.5;color:#172033;margin:12px;overflow-wrap:anywhere}img{max-width:100%;height:auto}'
@@ -2327,6 +2372,18 @@
 
   document.addEventListener('DOMContentLoaded', async () => {
     const config = await Storage.getConfig();
+    blockRemoteImages = await Storage.getBlockRemoteImages();
+    Storage.onBlockRemoteImagesChanged((enabled) => {
+      const alreadyBlocking = blockRemoteImages && !remoteImagesAllowed;
+      blockRemoteImages = enabled;
+      document.querySelectorAll('input[id$="BlockRemote"]').forEach((checkbox) => {
+        checkbox.checked = enabled;
+      });
+      if ((enabled && alreadyBlocking) || !lastHtmlBodyRender) return;
+      remoteImagesAllowed = false;
+      const pending = lastHtmlBodyRender;
+      void renderBodyContent(pending.config, pending.targetId, pending.email, pending.context);
+    });
     getEl('serverUrl').value = config.serverUrl || '';
     getEl('password').value = config.password || '';
     getEl('rememberPassword').checked = config.rememberPassword === true;
