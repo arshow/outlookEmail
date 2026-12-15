@@ -134,13 +134,89 @@
         }
 
         function resolveComposeReplyTo(detail) {
+            const chosen = chooseComposeCustomerRecipients(detail);
+            if (chosen.to.length) return chosen.to[0];
             const preferred = extractComposeAddress(detail?.reply_to);
-            if (preferred) return preferred;
+            if (preferred && !isBlockedComposeCustomerAddress(preferred)) return preferred;
             if (looksLikeShopifyContactForm(detail)) {
                 const formEmail = extractShopifyContactFormEmail(detail?.body || '');
                 if (formEmail) return formEmail;
             }
-            return extractComposeAddress(detail?.from);
+            const from = extractComposeAddress(detail?.from);
+            return isBlockedComposeCustomerAddress(from) ? '' : from;
+        }
+
+        function isBlockedComposeCustomerAddress(address) {
+            if (typeof CustomerEmailExtract !== 'undefined' && CustomerEmailExtract.isBlockedCustomerAddress) {
+                return CustomerEmailExtract.isBlockedCustomerAddress(address);
+            }
+            return isShopifyPlatformAddress(address);
+        }
+
+        function chooseComposeCustomerRecipients(detail) {
+            if (typeof CustomerEmailExtract === 'undefined' || !CustomerEmailExtract.chooseReplyRecipients) {
+                return { to: [], candidates: [] };
+            }
+            const accountEmails = listComposeSenderAccounts().map(item => item?.email);
+            const accountEmail = detail?.account_email || document.getElementById('composeFromEmail')?.value || '';
+            if (accountEmail) accountEmails.push(accountEmail);
+            return CustomerEmailExtract.chooseReplyRecipients({
+                body: detail?.body || '',
+                from: detail?.from,
+                replyTo: detail?.reply_to,
+                accountEmails,
+            });
+        }
+
+        function customerEmailSourceLabel(source) {
+            if (source === 'from' || source === 'quoted_from') return '发件人';
+            if (source === 'reply_to') return '回复地址';
+            return '正文';
+        }
+
+        function bindComposeCustomerEmailList() {
+            const list = document.getElementById('composeCustomerEmailList');
+            if (!list || list.dataset.bound) return;
+            list.dataset.bound = '1';
+            list.addEventListener('click', event => {
+                const button = event.target.closest('[data-address]');
+                if (!button) return;
+                const address = button.getAttribute('data-address') || '';
+                if (!address) return;
+                const input = document.getElementById('composeTo');
+                if (input) input.value = address;
+                applyReplyDefaultCc(document.getElementById('composeFromEmail')?.value || '');
+                renderComposeCustomerEmailChoices();
+                showToast(`已填入收件人 ${address}`, 'success');
+            });
+        }
+
+        function renderComposeCustomerEmailChoices() {
+            const mode = document.getElementById('composeMode')?.value || '';
+            const group = document.getElementById('composeCustomerEmailGroup');
+            const list = document.getElementById('composeCustomerEmailList');
+            const hint = document.getElementById('composeCustomerEmailHint');
+            if (!group || !list) return;
+            if (mode !== 'reply' && mode !== 'reply_all') {
+                group.style.display = 'none';
+                list.innerHTML = '';
+                return;
+            }
+            bindComposeCustomerEmailList();
+            const detail = currentEmailDetail || composeQuotedDetail || {};
+            const candidates = chooseComposeCustomerRecipients(detail).candidates || [];
+            const selected = new Set(parseComposeAddressList(document.getElementById('composeTo')?.value || ''));
+            group.style.display = '';
+            if (!candidates.length) {
+                list.innerHTML = '';
+                if (hint) hint.textContent = '没有找到客户邮箱。';
+                return;
+            }
+            if (hint) hint.textContent = '从邮件字段和正文提取。点选后改为该收件人。';
+            list.innerHTML = candidates.map(item => {
+                const selectedClass = selected.has(item.address) ? ' is-selected' : '';
+                return `<button type="button" class="compose-customer-email-chip${selectedClass}" data-address="${escapeHtml(item.address)}">${escapeHtml(item.address)}<span>${escapeHtml(customerEmailSourceLabel(item.source))}</span></button>`;
+            }).join('');
         }
 
         function parseComposeAddressList(value) {
@@ -272,6 +348,7 @@
             const mode = document.getElementById('composeMode')?.value || '';
             if (mode !== 'reply' && mode !== 'reply_all') return;
             applyReplyDefaultCc(document.getElementById('composeFromEmail')?.value || '');
+            renderComposeCustomerEmailChoices();
         }
 
         function ensureSubjectPrefix(subject, prefix) {
@@ -522,6 +599,7 @@
             renderComposeAttachmentList();
             resetComposeAiPanel();
             resetComposeHistoryPanel();
+            renderComposeCustomerEmailChoices();
         }
 
         function openComposeModal(mode = 'new') {
@@ -582,7 +660,11 @@
                 document.getElementById('composeMessageId').value = String(detail.id || '').trim();
                 const from = extractComposeAddress(detail.from);
                 const replyTo = resolveComposeReplyTo(detail);
-                let toList = replyTo ? [replyTo] : [];
+                const customerRecipients = chooseComposeCustomerRecipients(detail);
+                let toList = customerRecipients.to.length
+                    ? customerRecipients.to.slice()
+                    : (replyTo ? [replyTo] : []);
+                const toSet = new Set(toList);
                 let ccList = [];
                 if (mode === 'reply_all') {
                     const recipients = []
@@ -595,7 +677,7 @@
                             address
                             && address !== selfAddress
                             && address !== from
-                            && address !== replyTo
+                            && !toSet.has(address)
                         ));
                     ccList = uniqueAddresses(recipients);
                 }
@@ -605,6 +687,7 @@
                 document.getElementById('composeSubject').value = ensureSubjectPrefix(detail.subject || '', 'Re:');
                 if (languageGroup) languageGroup.style.display = '';
                 applyComposeQuotedBody(detail);
+                renderComposeCustomerEmailChoices();
             } else if (mode === 'forward') {
                 titleEl.textContent = '转发邮件';
                 document.getElementById('composeMessageId').value = String(detail.id || '').trim();

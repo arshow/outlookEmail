@@ -474,6 +474,59 @@
             margin-top: 0;
         }
 
+        .compose-customer-email-box {
+            display: flex;
+            flex-direction: column;
+            gap: 6px;
+            min-height: 38px;
+            padding: 8px 10px;
+            border: 1px solid var(--skin-border-strong, #dbe3ef);
+            border-radius: 10px;
+            background: var(--skin-surface, #fff);
+        }
+
+        .compose-customer-email-label {
+            font-size: 12px;
+            font-weight: 650;
+            line-height: 1.2;
+        }
+
+        .compose-customer-email-box .form-hint {
+            margin: 0;
+        }
+
+        .compose-customer-email-list {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 6px;
+        }
+
+        .compose-customer-email-chip {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            max-width: 100%;
+            padding: 4px 10px;
+            border: 1px solid var(--skin-border-strong, #d1d5db);
+            border-radius: 999px;
+            background: var(--skin-surface, #fff);
+            color: inherit;
+            font-size: 12px;
+            line-height: 1.3;
+            cursor: pointer;
+        }
+
+        .compose-customer-email-chip span {
+            color: #6b7280;
+            font-size: 11px;
+        }
+
+        .compose-customer-email-chip.is-selected {
+            border-color: #2563eb;
+            background: #eff6ff;
+            color: #1d4ed8;
+        }
+
         .compose-editor-toolbar {
             display: flex;
             gap: 6px;

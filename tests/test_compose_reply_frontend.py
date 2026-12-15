@@ -22,8 +22,9 @@ class ComposeReplyFrontendTests(unittest.TestCase):
         self.assertIn('function resolveComposeReplyTo', source)
         self.assertIn('function extractShopifyContactFormEmail', source)
         self.assertIn('const replyTo = resolveComposeReplyTo(detail);', source)
-        self.assertIn('let toList = replyTo ? [replyTo] : [];', source)
-        self.assertIn('address !== replyTo', source)
+        self.assertIn('const customerRecipients = chooseComposeCustomerRecipients(detail);', source)
+        self.assertIn('replyTo ? [replyTo] : []', source)
+        self.assertIn('!toSet.has(address)', source)
         self.assertIn('new customer message on', source)
 
     def test_reply_sidebar_loads_related_history_and_preview(self):
