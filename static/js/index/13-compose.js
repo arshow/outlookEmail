@@ -134,23 +134,13 @@
         }
 
         function resolveComposeReplyTo(detail) {
-            const chosen = chooseComposeCustomerRecipients(detail);
-            if (chosen.to.length) return chosen.to[0];
             const preferred = extractComposeAddress(detail?.reply_to);
-            if (preferred && !isBlockedComposeCustomerAddress(preferred)) return preferred;
+            if (preferred) return preferred;
             if (looksLikeShopifyContactForm(detail)) {
                 const formEmail = extractShopifyContactFormEmail(detail?.body || '');
                 if (formEmail) return formEmail;
             }
-            const from = extractComposeAddress(detail?.from);
-            return isBlockedComposeCustomerAddress(from) ? '' : from;
-        }
-
-        function isBlockedComposeCustomerAddress(address) {
-            if (typeof CustomerEmailExtract !== 'undefined' && CustomerEmailExtract.isBlockedCustomerAddress) {
-                return CustomerEmailExtract.isBlockedCustomerAddress(address);
-            }
-            return isShopifyPlatformAddress(address);
+            return extractComposeAddress(detail?.from);
         }
 
         function chooseComposeCustomerRecipients(detail) {
@@ -174,23 +164,6 @@
             return '正文';
         }
 
-        function bindComposeCustomerEmailList() {
-            const list = document.getElementById('composeCustomerEmailList');
-            if (!list || list.dataset.bound) return;
-            list.dataset.bound = '1';
-            list.addEventListener('click', event => {
-                const button = event.target.closest('[data-address]');
-                if (!button) return;
-                const address = button.getAttribute('data-address') || '';
-                if (!address) return;
-                const input = document.getElementById('composeTo');
-                if (input) input.value = address;
-                applyReplyDefaultCc(document.getElementById('composeFromEmail')?.value || '');
-                renderComposeCustomerEmailChoices();
-                showToast(`已填入收件人 ${address}`, 'success');
-            });
-        }
-
         function renderComposeCustomerEmailChoices() {
             const mode = document.getElementById('composeMode')?.value || '';
             const group = document.getElementById('composeCustomerEmailGroup');
@@ -202,21 +175,18 @@
                 list.innerHTML = '';
                 return;
             }
-            bindComposeCustomerEmailList();
             const detail = currentEmailDetail || composeQuotedDetail || {};
             const candidates = chooseComposeCustomerRecipients(detail).candidates || [];
-            const selected = new Set(parseComposeAddressList(document.getElementById('composeTo')?.value || ''));
             group.style.display = '';
             if (!candidates.length) {
                 list.innerHTML = '';
                 if (hint) hint.textContent = '没有找到客户邮箱。';
                 return;
             }
-            if (hint) hint.textContent = '从邮件字段和正文提取。点选后改为该收件人。';
-            list.innerHTML = candidates.map(item => {
-                const selectedClass = selected.has(item.address) ? ' is-selected' : '';
-                return `<button type="button" class="compose-customer-email-chip${selectedClass}" data-address="${escapeHtml(item.address)}">${escapeHtml(item.address)}<span>${escapeHtml(customerEmailSourceLabel(item.source))}</span></button>`;
-            }).join('');
+            if (hint) hint.textContent = '从邮件字段和正文提取。';
+            list.innerHTML = candidates.map(item => (
+                `<span class="compose-customer-email-chip">${escapeHtml(item.address)}<span>${escapeHtml(customerEmailSourceLabel(item.source))}</span></span>`
+            )).join('');
         }
 
         function parseComposeAddressList(value) {
@@ -660,11 +630,7 @@
                 document.getElementById('composeMessageId').value = String(detail.id || '').trim();
                 const from = extractComposeAddress(detail.from);
                 const replyTo = resolveComposeReplyTo(detail);
-                const customerRecipients = chooseComposeCustomerRecipients(detail);
-                let toList = customerRecipients.to.length
-                    ? customerRecipients.to.slice()
-                    : (replyTo ? [replyTo] : []);
-                const toSet = new Set(toList);
+                let toList = replyTo ? [replyTo] : [];
                 let ccList = [];
                 if (mode === 'reply_all') {
                     const recipients = []
@@ -677,7 +643,7 @@
                             address
                             && address !== selfAddress
                             && address !== from
-                            && !toSet.has(address)
+                            && address !== replyTo
                         ));
                     ccList = uniqueAddresses(recipients);
                 }

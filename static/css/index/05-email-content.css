@@ -513,18 +513,11 @@
             color: inherit;
             font-size: 12px;
             line-height: 1.3;
-            cursor: pointer;
         }
 
         .compose-customer-email-chip span {
             color: #6b7280;
             font-size: 11px;
-        }
-
-        .compose-customer-email-chip.is-selected {
-            border-color: #2563eb;
-            background: #eff6ff;
-            color: #1d4ed8;
         }
 
         .compose-editor-toolbar {

@@ -103,7 +103,9 @@ class CustomerEmailComposeUiTests(unittest.TestCase):
 
         self.assertIn('function renderComposeCustomerEmailChoices', compose)
         self.assertIn('chooseComposeCustomerRecipients(detail)', compose)
-        self.assertIn('customerRecipients.to', compose)
+        self.assertIn('let toList = replyTo ? [replyTo] : [];', compose)
+        self.assertNotIn('customerRecipients.to', compose)
+        self.assertNotIn('已填入收件人', compose)
         self.assertIn('id="composeCustomerEmailGroup"', html)
         self.assertIn('id="composeCustomerEmailList"', html)
         ai_panel = html.split('id="composeAiPanelBody"', 1)[1]
