@@ -239,6 +239,18 @@
             return Boolean(value);
         }
 
+        function isSelfCopyEmail(email) {
+            if (!email || typeof email !== 'object') {
+                return false;
+            }
+            const value = email.is_self_copy;
+            return value === true || value === 1 || value === '1';
+        }
+
+        function renderSelfCopyBadge() {
+            return '<span class="email-self-copy-badge" title="发给自己的回复副本，已读且不转发">自发副本</span>';
+        }
+
         function isEmailUnread(email) {
             if (!email || typeof email !== 'object') {
                 return false;
@@ -2163,6 +2175,7 @@
                         </div>` : ''}
                         <div class="email-subject-row">
                             <div class="email-subject">${escapeHtml(email.subject || '无主题')}</div>
+                            ${isSelfCopyEmail(email) ? renderSelfCopyBadge() : ''}
                             ${emailHasAiDraft(email) ? renderEmailAiDraftBadge() : ''}
                         </div>
                         <div class="email-preview">${escapeHtml((email.body_preview || '').trim() || '暂无预览内容')}</div>
@@ -4099,7 +4112,7 @@
             const detailHeader = compactMobileMeta
                 ? `
                 <div class="email-detail-header email-detail-header--compact">
-                    <div class="email-detail-subject">${escapeHtml(email.subject || '无主题')}</div>
+                    <div class="email-detail-subject">${escapeHtml(email.subject || '无主题')}${isSelfCopyEmail(email) ? renderSelfCopyBadge() : ''}</div>
                     <div class="email-detail-meta-inline">
                         <span class="email-detail-meta-inline__from">${escapeHtml(email.from || '未知发件人')}</span>
                         <span class="email-detail-meta-inline__dot"></span>
@@ -4115,7 +4128,7 @@
                 `
                 : `
                 <div class="email-detail-header">
-                    <div class="email-detail-subject">${escapeHtml(email.subject || '无主题')}</div>
+                    <div class="email-detail-subject">${escapeHtml(email.subject || '无主题')}${isSelfCopyEmail(email) ? renderSelfCopyBadge() : ''}</div>
                     <div class="email-detail-meta">
                         ${detailMetaRows}
                     </div>

@@ -8,6 +8,7 @@ from typing import TYPE_CHECKING, Any, Dict, List, Optional
 from outlook_web.mail_datetime import parse_mail_datetime
 from outlook_web.mail_identity import normalize_internet_message_id
 from outlook_web.mail_reply_address import attach_preferred_reply_address
+from outlook_web.mail_self_copy import SELF_COPY_HEADER
 
 if TYPE_CHECKING:
     # These segmented files are executed into the shared `web_outlook_app`
@@ -601,7 +602,7 @@ def get_emails_graph(client_id: str, refresh_token: str, folder: str = 'inbox', 
         params = {
             "$top": top,
             "$skip": skip,
-            "$select": "id,internetMessageId,subject,from,toRecipients,receivedDateTime,isRead,flag,hasAttachments,body,bodyPreview",
+            "$select": "id,internetMessageId,subject,from,toRecipients,ccRecipients,receivedDateTime,isRead,flag,hasAttachments,body,bodyPreview",
             "$orderby": "receivedDateTime desc"
         }
         headers = {
@@ -703,7 +704,7 @@ def get_email_detail_graph_result(client_id: str, refresh_token: str, message_id
             # Preserve the existing mailbox-wide path for non-share callers.
             url = f"https://graph.microsoft.com/v1.0/me/messages/{message_id}"
         params = {
-            "$select": "id,internetMessageId,subject,from,replyTo,toRecipients,ccRecipients,receivedDateTime,isRead,flag,hasAttachments,body,bodyPreview"
+            "$select": "id,internetMessageId,subject,from,replyTo,toRecipients,ccRecipients,receivedDateTime,isRead,flag,hasAttachments,body,bodyPreview,internetMessageHeaders"
         }
         headers = {
             "Authorization": f"Bearer {access_token}",
@@ -1340,6 +1341,8 @@ def get_emails_imap_with_server(account: str, client_id: str, refresh_token: str
                     'subject': decode_header_value(msg.get("Subject", "无主题")),
                     'from': decode_header_value(msg.get("From", "未知发件人")),
                     'to': decode_header_value(msg.get("To", "")),
+                    'cc': decode_header_value(msg.get("Cc", "")),
+                    'self_copy_header': decode_header_value(msg.get(SELF_COPY_HEADER, "")),
                     'date': internal_date or msg.get("Date", "未知时间"),
                     'id_mode': 'uid',
                     'internet_message_id': normalize_internet_message_id(msg.get('Message-ID')),
@@ -2014,6 +2017,7 @@ def build_email_detail_from_message(msg, message_id: str, date_value: str = '') 
             'from': decode_header_value(msg.get('From', '未知发件人')),
             'to': decode_header_value(msg.get('To', '')),
             'cc': decode_header_value(msg.get('Cc', '')),
+            'self_copy_header': decode_header_value(msg.get(SELF_COPY_HEADER, '')),
             'date': date_value or msg.get('Date', ''),
             'body': body_html or body_text,
             'body_type': 'html' if body_html else 'text',
@@ -3774,6 +3778,8 @@ def get_emails_imap_generic(email_addr: str, imap_password: str, imap_host: str,
                     'subject': decode_header_value(msg.get('Subject', '无主题')),
                     'from': decode_header_value(msg.get('From', '未知')),
                     'to': decode_header_value(msg.get('To', '')),
+                    'cc': decode_header_value(msg.get('Cc', '')),
+                    'self_copy_header': decode_header_value(msg.get(SELF_COPY_HEADER, '')),
                     'date': internal_date or msg.get('Date', ''),
                     'id_mode': 'uid',
                     'internet_message_id': normalize_internet_message_id(msg.get('Message-ID')),

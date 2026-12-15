@@ -989,7 +989,7 @@
         ${emails.length ? emails.map((item, index) => `
           <div class="item ${item.is_read === false ? 'unread' : ''}">
             <div class="item-title">${escapeHtml(item.subject || '无主题')}</div>
-            <div class="item-meta">${escapeHtml(item.from || '')} · ${escapeHtml(formatDate(item.date))} · ${escapeHtml(item.folder || folder)}${item.has_attachments ? ' · 有附件' : ''}</div>
+            <div class="item-meta">${escapeHtml(item.from || '')} · ${escapeHtml(formatDate(item.date))} · ${escapeHtml(item.folder || folder)}${item.has_attachments ? ' · 有附件' : ''}${item.is_self_copy ? ' · 自发副本' : ''}</div>
             <div class="item-meta">${escapeHtml(item.body_preview || '')}</div>
             <div class="item-actions wrap">
               <button class="small-btn" type="button" data-mail-action="detail" data-index="${escapeHtml(index)}">详情</button>

@@ -9,6 +9,8 @@ import time
 import uuid
 from datetime import datetime, timezone
 
+from outlook_web.mail_self_copy import message_is_self_copy, self_copy_fields_from_raw
+
 
 @app.route('/forwarding')
 @login_required
@@ -377,6 +379,10 @@ def cloudflare_forward_item(item):
     normalized['date'] = datetime.fromtimestamp(received_at, timezone.utc).isoformat()
     raw = item.get('raw') or item.get('raw_content') or item.get('source_raw')
     raw_bytes = raw.encode('utf-8') if isinstance(raw, str) else raw
+    raw_fields = self_copy_fields_from_raw(raw if isinstance(raw, (str, bytes, bytearray)) else raw_bytes)
+    if raw_fields:
+        normalized['cc'] = raw_fields.get('cc') or ''
+        normalized['self_copy_header'] = raw_fields.get('self_copy_header') or ''
     # INTEGER PRIMARY KEY may be reused after deleting the highest row.
     # Receipt time and content also remain stable when a page is reread.
     identity = f'{upstream_id}:{received_at:g}:{hashlib.sha256(raw_bytes).hexdigest()[:24]}'
@@ -476,7 +482,9 @@ def process_cloudflare_forwarding_worker(worker, job_config=None):
                 route = forwarding_store.resolve_policy(db, worker_id=worker['id'], address=address)
                 # Account-like payload is presentation only; no fake account is stored.
                 event_id = None
-                if forward_email_matches_policy(detail, route):
+                if message_is_self_copy(address, detail):
+                    app.logger.info('[forward] skip cloudflare self-copy: address=%s id=%s', address, upstream_id)
+                elif forward_email_matches_policy(detail, route):
                     payload = build_forward_payload({'email': address}, detail)
                     event_id = enqueue_forwarding_event(db, route, identity, received_at, payload, worker['name'])
                 if event_id is not None:

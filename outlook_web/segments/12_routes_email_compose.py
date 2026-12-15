@@ -6,6 +6,7 @@ from email.utils import formataddr, parseaddr
 from typing import TYPE_CHECKING, Any, Dict, List, Optional, Tuple
 
 from outlook_web.mail_reply_address import resolve_preferred_reply_address
+from outlook_web.mail_self_copy import graph_internet_message_headers, stamp_self_copy_header
 
 if TYPE_CHECKING:
     from web_outlook_app import *  # noqa: F403
@@ -484,6 +485,7 @@ def build_smtp_email_message(
         message['In-Reply-To'] = in_reply_to
     if references:
         message['References'] = references
+    stamp_self_copy_header(message, from_email, to_list, cc_list, bcc_list)
 
     plain = body_text or html_to_plain_text(body_html) or ''
     message.set_content(plain or '')
@@ -820,6 +822,9 @@ def send_email_via_graph(
         message['bccRecipients'] = build_graph_recipients(bcc_list)
     if attachments:
         message['attachments'] = build_graph_file_attachments(attachments)
+    self_copy_headers = graph_internet_message_headers(from_email, to_list, cc_list, bcc_list)
+    if self_copy_headers:
+        message['internetMessageHeaders'] = self_copy_headers
 
     response = graph_send_json(
         access_token,

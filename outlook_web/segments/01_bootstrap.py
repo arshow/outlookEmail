@@ -1673,6 +1673,7 @@ def init_db():
             sender_email TEXT NOT NULL DEFAULT '',
             is_read INTEGER NOT NULL DEFAULT 0,
             is_flagged INTEGER NOT NULL DEFAULT 0,
+            is_self_copy INTEGER NOT NULL DEFAULT 0,
             has_attachments INTEGER NOT NULL DEFAULT 0,
             body_preview TEXT DEFAULT '',
             body TEXT,
@@ -2066,6 +2067,8 @@ def init_db():
         cursor.execute("ALTER TABLE retained_normal_mail_messages ADD COLUMN internet_message_id TEXT NOT NULL DEFAULT ''")
     if 'sender_email' not in retained_normal_mail_columns:
         cursor.execute("ALTER TABLE retained_normal_mail_messages ADD COLUMN sender_email TEXT NOT NULL DEFAULT ''")
+    if 'is_self_copy' not in retained_normal_mail_columns:
+        cursor.execute('ALTER TABLE retained_normal_mail_messages ADD COLUMN is_self_copy INTEGER NOT NULL DEFAULT 0')
 
     if not cursor.execute("SELECT 1 FROM settings WHERE key = 'imap_uid_identity_cache_migrated'").fetchone():
         # 旧 IMAP 缓存可能把序列号当成 UID。失效后重新同步，原始正文记录保留。

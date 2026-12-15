@@ -1305,6 +1305,28 @@
             flex: 1;
         }
 
+        .email-self-copy-badge {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            min-height: 20px;
+            padding: 0 8px;
+            border-radius: 999px;
+            font-size: 11px;
+            font-weight: 600;
+            line-height: 1;
+            color: #1d4ed8;
+            background: #eff6ff;
+            border: 1px solid #bfdbfe;
+            white-space: nowrap;
+            flex: 0 0 auto;
+            vertical-align: middle;
+        }
+
+        .email-detail-subject .email-self-copy-badge {
+            margin-left: 8px;
+        }
+
         .email-ai-draft-badge {
             display: inline-flex;
             align-items: center;

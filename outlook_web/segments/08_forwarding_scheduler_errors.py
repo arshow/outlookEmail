@@ -14,6 +14,8 @@ from typing import TYPE_CHECKING, Any, Dict, Optional
 
 from werkzeug.exceptions import HTTPException
 
+from outlook_web.mail_self_copy import graph_self_copy_header_value, is_self_copy_receipt_folder, message_is_self_copy
+
 if TYPE_CHECKING:
     # These segmented files are executed into the shared `web_outlook_app`
     # globals at runtime. Importing from the assembled module keeps IDE
@@ -663,6 +665,7 @@ def fetch_forward_detail(account: Dict[str, Any], message_id: str, folder: str =
         'from': detail.get('from', {}).get('emailAddress', {}).get('address', '未知'),
         'to': ', '.join([r.get('emailAddress', {}).get('address', '') for r in detail.get('toRecipients', [])]),
         'cc': ', '.join([r.get('emailAddress', {}).get('address', '') for r in detail.get('ccRecipients', [])]),
+        'self_copy_header': graph_self_copy_header_value(detail),
         'date': detail.get('receivedDateTime', ''),
         'body': detail.get('body', {}).get('content', ''),
         'body_type': detail.get('body', {}).get('contentType', 'text').lower()
@@ -934,6 +937,38 @@ def process_forwarding_account(account_row: Dict[str, Any], job_config: Dict[str
                         item.get('id', ''),
                     )
                     conn.commit()
+                    continue
+
+                receipt_folder = item.get('folder') or 'inbox'
+                if is_self_copy_receipt_folder(receipt_folder) and message_is_self_copy(account.get('email'), detail):
+                    app.logger.info(
+                        '[forward] skip self-copy: account=%s message_id=%s',
+                        account.get('email', ''),
+                        item.get('id', ''),
+                    )
+                    try:
+                        remember_retained_self_copy(account, {
+                            'id': item.get('id') or detail.get('id'),
+                            'folder': receipt_folder,
+                            'id_mode': item.get('id_mode') or '',
+                        })
+                    except Exception:
+                        app.logger.warning(
+                            '[forward] remember self-copy failed: account=%s message_id=%s',
+                            account.get('email', ''),
+                            item.get('id', ''),
+                            exc_info=True,
+                        )
+                    if coerce_mail_is_read(item.get('is_read')) is False:
+                        mark_unread_self_copies_read(account, [{
+                            'id': item.get('id') or detail.get('id'),
+                            'folder': receipt_folder,
+                            'id_mode': item.get('id_mode') or '',
+                            'is_read': False,
+                            'is_self_copy': True,
+                        }])
+                    if item_time and (latest_success_time is None or item_time > latest_success_time):
+                        latest_success_time = item_time
                     continue
 
                 title, plain, html_body, telegram_text, _wecom_text = build_forward_payload(account, detail)

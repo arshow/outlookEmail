@@ -10,6 +10,12 @@ from outlook_web.mail_fetch_progress import (
     begin_mail_fetch_progress, get_mail_fetch_progress,
     start_async_mail_fetch, get_async_mail_fetch_result,
 )
+from outlook_web.mail_self_copy import (
+    annotate_self_copy_items,
+    graph_self_copy_header_value,
+    is_self_copy_receipt_folder,
+    retained_self_copy_value,
+)
 
 
 def manual_mail_fetch_async(handler):
@@ -2775,6 +2781,114 @@ def mark_oauth_imap_items_read(account: Dict[str, Any], items: List[Dict[str, st
     return result
 
 
+def remember_retained_self_copy(account: Dict[str, Any], item: Dict[str, Any]) -> None:
+    account_id = int((account or {}).get('id') or 0)
+    message_id = str((item or {}).get('id') or '').strip()
+    folder = normalize_folder_name((item or {}).get('folder') or 'inbox')
+    if not account_id or not message_id or not is_self_copy_receipt_folder(folder):
+        return
+    id_mode = str((item or {}).get('id_mode') or '').strip().lower()
+    params: List[Any] = [account_id, message_id, folder]
+    mode_sql = ''
+    if id_mode:
+        mode_sql = ' AND id_mode = ?'
+        params.append(id_mode)
+    database = get_db()
+    database.execute(
+        f'''
+        UPDATE retained_normal_mail_messages
+        SET is_self_copy = 1, updated_at = CURRENT_TIMESTAMP
+        WHERE account_id = ? AND provider_message_id = ? AND folder = ?{mode_sql}
+        ''',
+        params,
+    )
+    database.commit()
+
+
+def mark_unread_self_copies_read(account: Dict[str, Any], items: List[Dict[str, Any]]) -> None:
+    pending = []
+    for item in items or []:
+        if not isinstance(item, dict) or not item.get('is_self_copy'):
+            continue
+        folder = normalize_folder_name(item.get('folder') or 'inbox')
+        if not is_self_copy_receipt_folder(folder):
+            continue
+        if coerce_mail_is_read(item.get('is_read')) is not False:
+            continue
+        message_id = str(item.get('id') or '').strip()
+        if not message_id:
+            continue
+        pending.append({
+            'id': message_id,
+            'folder': folder,
+            'id_mode': str(item.get('id_mode') or '').strip().lower(),
+            'source': item,
+        })
+    if not pending or not account:
+        return
+    try:
+        proxy_url = get_account_proxy_url(account)
+        fallback_proxy_urls = get_account_proxy_failover_urls(account)
+        action_items = [
+            {'id': item['id'], 'folder': item['folder'], 'id_mode': item['id_mode']}
+            for item in pending
+        ]
+        updated_ids = set()
+        if account.get('account_type') == 'imap':
+            result = mark_imap_account_emails_read(account, action_items, proxy_url, is_read=True)
+            updated_ids.update(str(message_id) for message_id in (result.get('updated_ids') or []))
+        else:
+            graph_items, imap_items = split_email_action_items_by_method(action_items, 'graph')
+            results = []
+            if graph_items:
+                results.append(mark_graph_items_read(
+                    account, graph_items, proxy_url, fallback_proxy_urls, is_read=True
+                ))
+            if imap_items:
+                results.append(mark_oauth_imap_items_read(
+                    account, imap_items, proxy_url, fallback_proxy_urls, is_read=True
+                ))
+            for result in results:
+                updated_ids.update(str(message_id) for message_id in (result.get('updated_ids') or []))
+        for item in pending:
+            if item['id'] in updated_ids:
+                item['source']['is_read'] = True
+    except Exception:
+        app.logger.warning(
+            '自发副本标已读失败: account=%s',
+            (account or {}).get('email', ''),
+            exc_info=True,
+        )
+
+
+def settle_fetched_self_copies(account: Dict[str, Any], emails: List[Dict[str, Any]], folder: str) -> None:
+    if not emails or not is_self_copy_receipt_folder(folder):
+        annotate_self_copy_items((account or {}).get('email'), emails, default_folder=folder)
+        return
+    try:
+        annotate_self_copy_items((account or {}).get('email'), emails, default_folder=folder)
+        for item in emails:
+            if not item.get('is_self_copy'):
+                continue
+            try:
+                remember_retained_self_copy(account, item)
+            except Exception:
+                app.logger.warning(
+                    '记录自发副本失败: account=%s message_id=%s',
+                    (account or {}).get('email', ''),
+                    item.get('id', ''),
+                    exc_info=True,
+                )
+        mark_unread_self_copies_read(account, emails)
+    except Exception:
+        app.logger.warning(
+            '处理自发副本失败: account=%s folder=%s',
+            (account or {}).get('email', ''),
+            folder,
+            exc_info=True,
+        )
+
+
 def mark_imap_account_emails_flagged(account: Dict[str, Any], items: List[Dict[str, str]],
                                      flagged: bool, proxy_url: str) -> Dict[str, Any]:
     result = mark_emails_flag_imap_generic_result(
@@ -3196,6 +3310,7 @@ def normalize_email_list_item(item: Dict[str, Any], folder: str) -> Dict[str, An
     row['subject'] = row.get('subject', '无主题')
     row['from'] = row.get('from', '未知')
     row['to'] = str(row.get('to', '') or '')
+    row['cc'] = str(row.get('cc', '') or '')
     row['date'] = row.get('date', '')
     if 'is_read' not in row and row.get('isRead') is not None:
         row['is_read'] = row.get('isRead')
@@ -3280,10 +3395,14 @@ def build_retained_normal_mail_list_row(account_id: int, item: Dict[str, Any],
             source.get('internet_message_id') or source.get('internetMessageId')
         ),
         'recipients': coerce_retained_mail_text(normalized.get('to')),
+        'cc': coerce_retained_mail_text(normalized.get('cc')),
         'received_at': coerce_retained_mail_text(normalized.get('date')),
         'received_at_sort': retained_mail_received_at_sort(normalized.get('date')),
         'is_read': coerce_retained_mail_bool(normalized.get('is_read')),
         'is_flagged': coerce_retained_mail_bool(normalized.get('is_flagged')),
+        'is_self_copy': retained_self_copy_value(
+            (account or {}).get('email'), normalized, normalized.get('folder')
+        ),
         'has_attachments': coerce_retained_mail_bool(normalized.get('has_attachments')),
         'body_preview': coerce_retained_mail_text(normalized.get('body_preview')),
         'body': body if body_cached else '',
@@ -3529,16 +3648,16 @@ def upsert_retained_normal_mail_list_items(account: Dict[str, Any], folder: str,
         INSERT INTO retained_normal_mail_messages (
             account_id, folder, provider_message_id, id_mode,
             subject, sender, sender_email, internet_message_id,
-            recipients, received_at, received_at_sort,
-            is_read, is_flagged, has_attachments, body_preview,
+            recipients, cc, received_at, received_at_sort,
+            is_read, is_flagged, is_self_copy, has_attachments, body_preview,
             body, body_type, body_cached, body_cached_at,
             list_cached, list_cached_at, last_synced_at, updated_at
         )
         VALUES (
             :account_id, :folder, :provider_message_id, :id_mode,
             :subject, :sender, :sender_email, :internet_message_id,
-            :recipients, :received_at, :received_at_sort,
-            :is_read, :is_flagged, :has_attachments, :body_preview,
+            :recipients, :cc, :received_at, :received_at_sort,
+            :is_read, :is_flagged, :is_self_copy, :has_attachments, :body_preview,
             :body, :body_type, :body_cached,
             CASE WHEN :body_cached = 1 THEN CURRENT_TIMESTAMP ELSE NULL END,
             1, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP
@@ -3553,10 +3672,18 @@ def upsert_retained_normal_mail_list_items(account: Dict[str, Any], folder: str,
                 ELSE retained_normal_mail_messages.internet_message_id
             END,
             recipients = excluded.recipients,
+            cc = CASE
+                WHEN TRIM(COALESCE(excluded.cc, '')) != '' THEN excluded.cc
+                ELSE retained_normal_mail_messages.cc
+            END,
             received_at = excluded.received_at,
             received_at_sort = excluded.received_at_sort,
             is_read = excluded.is_read,
             is_flagged = excluded.is_flagged,
+            is_self_copy = CASE
+                WHEN excluded.is_self_copy = 1 THEN 1
+                ELSE retained_normal_mail_messages.is_self_copy
+            END,
             has_attachments = excluded.has_attachments,
             body_preview = excluded.body_preview,
             body = CASE
@@ -3761,6 +3888,9 @@ def build_retained_normal_mail_detail_row(account: Dict[str, Any], folder: str,
         ),
         'recipients': coerce_retained_mail_text(detail.get('to')),
         'cc': coerce_retained_mail_text(detail.get('cc')),
+        'is_self_copy': retained_self_copy_value(
+            (account or {}).get('email'), detail, storage_folder
+        ),
         'received_at': coerce_retained_mail_text(detail.get('date')),
         'received_at_sort': retained_mail_received_at_sort(detail.get('date')),
         'body': coerce_retained_mail_text(detail.get('body')),
@@ -3789,14 +3919,14 @@ def upsert_retained_normal_mail_detail(account: Dict[str, Any], folder: str,
             account_id, folder, provider_message_id, id_mode,
             subject, sender, sender_email, internet_message_id,
             recipients, cc, received_at, received_at_sort,
-            has_attachments, body, body_type, attachments_json,
+            is_self_copy, has_attachments, body, body_type, attachments_json,
             body_cached, body_cached_at, last_synced_at, updated_at
         )
         VALUES (
             :account_id, :folder, :provider_message_id, :id_mode,
             :subject, :sender, :sender_email, :internet_message_id,
             :recipients, :cc, :received_at, :received_at_sort,
-            :has_attachments, :body, :body_type, :attachments_json,
+            :is_self_copy, :has_attachments, :body, :body_type, :attachments_json,
             1, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP
         )
         ON CONFLICT(account_id, folder, provider_message_id, id_mode)
@@ -3810,6 +3940,10 @@ def upsert_retained_normal_mail_detail(account: Dict[str, Any], folder: str,
             END,
             recipients = excluded.recipients,
             cc = excluded.cc,
+            is_self_copy = CASE
+                WHEN excluded.is_self_copy = 1 THEN 1
+                ELSE retained_normal_mail_messages.is_self_copy
+            END,
             received_at = excluded.received_at,
             received_at_sort = excluded.received_at_sort,
             has_attachments = excluded.has_attachments,
@@ -3845,6 +3979,7 @@ def format_graph_email_detail(detail: Dict[str, Any], attachments: List[Dict[str
                 for r in detail.get('ccRecipients', [])
                 if r.get('emailAddress', {}).get('address', '')
             ]),
+            'self_copy_header': graph_self_copy_header_value(detail),
             'date': detail.get('receivedDateTime', ''),
             'body': detail.get('body', {}).get('content', ''),
             'body_type': detail.get('body', {}).get('contentType', 'text'),
@@ -3988,9 +4123,11 @@ def retained_mail_row_to_list_item(row) -> Dict[str, Any]:
         'subject': row['subject'] or '无主题',
         'from': row['sender'] or '未知',
         'to': row['recipients'] or '',
+        'cc': (row['cc'] or '') if 'cc' in row.keys() else '',
         'date': row['received_at'] or '',
         'is_read': coerce_mail_is_read(row['is_read']),
         'is_flagged': coerce_mail_is_flagged(row['is_flagged']) if 'is_flagged' in row.keys() else False,
+        'is_self_copy': bool(row['is_self_copy']) if 'is_self_copy' in row.keys() else False,
         'has_attachments': bool(row['has_attachments']),
         'body_preview': row['body_preview'] or '',
         'folder': row['folder'] or 'inbox',
@@ -4036,6 +4173,7 @@ def retained_mail_row_to_detail_response(row) -> Dict[str, Any]:
             'from': row['sender'] or '未知',
             'to': row['recipients'] or '',
             'cc': row['cc'] or '',
+            'is_self_copy': bool(row['is_self_copy']) if 'is_self_copy' in row.keys() else False,
             'date': row['received_at'] or '',
             'body': row['body'] or '',
             'body_type': row['body_type'] or 'text',
@@ -4074,7 +4212,7 @@ def fetch_retained_normal_mail_detail(account: Dict[str, Any], folder: str,
         f'''
         SELECT provider_message_id, id_mode, folder, subject, sender,
                recipients, cc, received_at, body, body_type,
-               attachments_json, has_attachments
+               attachments_json, has_attachments, is_self_copy
         FROM retained_normal_mail_messages
         WHERE account_id = ?
           AND provider_message_id = ?
@@ -4308,6 +4446,20 @@ def attach_email_notes_to_result(result: Dict[str, Any], account: Optional[Dict[
     except Exception:
         pass
     try:
+        annotate_self_copy_items(
+            default_account_email,
+            emails if isinstance(emails, list) else [],
+            default_folder=default_folder,
+        )
+        if isinstance(email, dict):
+            annotate_self_copy_items(
+                default_account_email,
+                [email],
+                default_folder=str(email.get('folder') or default_folder),
+            )
+    except Exception:
+        pass
+    try:
         from outlook_web.ai.draft_flags import attach_ai_draft_flags_to_email_items
         if isinstance(emails, list) and emails:
             attach_ai_draft_flags_to_email_items(
@@ -4381,8 +4533,8 @@ def fetch_retained_normal_mail_list(account: Dict[str, Any], folder: str,
     )
     cte_sql = f'''
         WITH ranked_retained AS (
-            SELECT provider_message_id, subject, sender, recipients, received_at,
-                   is_read, is_flagged, has_attachments, body_preview, body, folder, id_mode,
+            SELECT provider_message_id, subject, sender, recipients, cc, received_at,
+                   is_read, is_flagged, is_self_copy, has_attachments, body_preview, body, folder, id_mode,
                    received_at_sort, id,
                    ROW_NUMBER() OVER (
                        PARTITION BY {dedupe_partition}
@@ -4409,8 +4561,8 @@ def fetch_retained_normal_mail_list(account: Dict[str, Any], folder: str,
     body_column = ', body' if include_body else ''
     rows = db.execute(
         cte_sql + f'''
-        SELECT provider_message_id, subject, sender, recipients, received_at,
-               is_read, is_flagged, has_attachments, body_preview{body_column}, folder, id_mode
+        SELECT provider_message_id, subject, sender, recipients, cc, received_at,
+               is_read, is_flagged, is_self_copy, has_attachments, body_preview{body_column}, folder, id_mode
         FROM filtered_retained
         ORDER BY received_at_sort DESC, id DESC
         LIMIT ? OFFSET ?
@@ -4446,6 +4598,11 @@ def format_graph_email_item(item: Dict[str, Any], folder: str) -> Dict[str, Any]
         'to': ', '.join([
             recipient.get('emailAddress', {}).get('address', '')
             for recipient in (item.get('toRecipients') or [])
+            if recipient.get('emailAddress', {}).get('address', '')
+        ]),
+        'cc': ', '.join([
+            recipient.get('emailAddress', {}).get('address', '')
+            for recipient in (item.get('ccRecipients') or [])
             if recipient.get('emailAddress', {}).get('address', '')
         ]),
         'date': item.get('receivedDateTime', ''),
@@ -4706,6 +4863,7 @@ def fetch_account_folder_emails(account: Dict[str, Any], folder: str, skip: int,
                 item['folder'] = storage_folder
                 if explicit_mailbox:
                     item['mailbox'] = explicit_mailbox
+            settle_fetched_self_copies(account, emails, storage_folder)
             return {
                 'success': True,
                 'emails': emails,
@@ -4752,6 +4910,7 @@ def fetch_account_folder_emails(account: Dict[str, Any], folder: str, skip: int,
                 item['folder'] = storage_folder
                 if explicit_folder_id:
                     item['folder_id'] = explicit_folder_id
+            settle_fetched_self_copies(account, emails, storage_folder)
             return {
                 'success': True,
                 'emails': emails,
@@ -4802,6 +4961,7 @@ def fetch_account_folder_emails(account: Dict[str, Any], folder: str, skip: int,
                     item['folder'] = storage_folder
                     if explicit_mailbox:
                         item['mailbox'] = explicit_mailbox
+                settle_fetched_self_copies(account, emails, storage_folder)
                 return {
                     'success': True,
                     'emails': emails,
@@ -6168,6 +6328,13 @@ def api_get_email_detail(email_addr, message_id):
             id_mode=id_mode,
         )
         attach_email_notes_to_result(prepared, account)
+        if isinstance(prepared.get('email'), dict):
+            annotate_self_copy_items(
+                account.get('email'),
+                [prepared['email']],
+                default_folder=folder,
+                prefer_default_folder=True,
+            )
         return jsonify(prepared)
     return jsonify(result)
 
