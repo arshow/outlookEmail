@@ -11,6 +11,14 @@
         let composeQuotedDetail = null;
         let composeSending = false;
         let composeAutoCcAddress = '';
+        let composeOrderLookup = {
+            messageId: '',
+            email: '',
+            loading: false,
+            orders: [],
+            cursor: '',
+            hasMore: false,
+        };
         let composeAiState = {
             ready: false,
             busy: false,
@@ -164,6 +172,147 @@
             return '正文';
         }
 
+        function resetComposeOrderLookup() {
+            composeOrderLookup = {
+                messageId: '',
+                email: '',
+                loading: false,
+                orders: [],
+                cursor: '',
+                hasMore: false,
+            };
+            const result = document.getElementById('composeCustomerOrderResult');
+            if (result) result.innerHTML = '';
+        }
+
+        function composeOrderStatusLabel(value, labels, fallback) {
+            const key = String(value || '').trim().toLowerCase();
+            if (!key) return fallback;
+            return labels[key] || value;
+        }
+
+        function renderComposeCustomerOrders() {
+            const result = document.getElementById('composeCustomerOrderResult');
+            if (!result) return;
+            if (composeOrderLookup.loading && !composeOrderLookup.orders.length) {
+                result.innerHTML = '<div class="form-hint">正在查询订单…</div>';
+                return;
+            }
+            if (!composeOrderLookup.email) {
+                result.innerHTML = '';
+                return;
+            }
+            const financialLabels = {
+                paid: '已付款',
+                pending: '待付款',
+                authorized: '已授权',
+                partially_paid: '部分付款',
+                refunded: '已退款',
+                partially_refunded: '部分退款',
+                voided: '已作废',
+            };
+            const fulfillmentLabels = {
+                fulfilled: '已发货',
+                partial: '部分发货',
+                restocked: '已退回',
+                unfulfilled: '未发货',
+            };
+            const cards = composeOrderLookup.orders.map(order => {
+                const number = order.order_number ? `#${order.order_number}` : '订单';
+                const amount = [order.currency, order.total_price].filter(Boolean).join(' ');
+                const meta = [
+                    composeOrderStatusLabel(order.financial_status, financialLabels, ''),
+                    composeOrderStatusLabel(order.fulfillment_status, fulfillmentLabels, '未发货'),
+                    amount,
+                    order.created_at,
+                ].filter(Boolean).join(' · ');
+                const items = (order.items || []).map(item => escapeHtml(item)).join('、');
+                const tracking = order.tracking_number
+                    ? `<div>物流 ${escapeHtml(order.tracking_number)}</div>`
+                    : '';
+                return `<article class="compose-customer-order-card">
+                    <strong>${escapeHtml(number)}</strong>
+                    ${order.store_name ? `<span> ${escapeHtml(order.store_name)}</span>` : ''}
+                    ${order.full_name ? `<div>${escapeHtml(order.full_name)}</div>` : ''}
+                    <div class="compose-customer-order-meta">${escapeHtml(meta)}</div>
+                    ${items ? `<div class="compose-customer-order-items">${items}</div>` : ''}
+                    ${tracking}
+                </article>`;
+            }).join('');
+            const empty = cards ? '' : '<div class="form-hint">没有找到这个邮箱的订单。</div>';
+            const more = composeOrderLookup.hasMore
+                ? '<button type="button" class="btn btn-sm btn-secondary compose-customer-order-more" data-order-more="1">更多订单</button>'
+                : '';
+            result.innerHTML = `${empty}${cards}${more}`;
+        }
+
+        async function lookupComposeCustomerOrders(email, { append = false } = {}) {
+            const address = extractComposeAddress(email);
+            if (!address || composeOrderLookup.loading) return;
+            const detail = currentEmailDetail || composeQuotedDetail || {};
+            composeOrderLookup.messageId = String(detail.id || '');
+            composeOrderLookup.email = address;
+            composeOrderLookup.loading = true;
+            if (!append) {
+                composeOrderLookup.orders = [];
+                composeOrderLookup.cursor = '';
+                composeOrderLookup.hasMore = false;
+            }
+            renderComposeCustomerEmailChoices();
+            renderComposeCustomerOrders();
+            try {
+                const params = new URLSearchParams({ email: address });
+                if (append && composeOrderLookup.cursor) params.set('cursor', composeOrderLookup.cursor);
+                const response = await fetchWithTimeout(`/api/ai/orders?${params.toString()}`);
+                const data = await response.json().catch(() => ({}));
+                if (!response.ok || !data.success) {
+                    throw new Error(data.error || '订单查询失败');
+                }
+                const incoming = Array.isArray(data.orders) ? data.orders : [];
+                composeOrderLookup.orders = append
+                    ? composeOrderLookup.orders.concat(incoming)
+                    : incoming;
+                composeOrderLookup.cursor = data.page?.next_cursor || '';
+                composeOrderLookup.hasMore = !!data.page?.has_more && !!composeOrderLookup.cursor;
+            } catch (error) {
+                if (!append) composeOrderLookup.orders = [];
+                composeOrderLookup.hasMore = false;
+                const message = error?.message || '订单查询失败';
+                showToast(message, 'error');
+                const result = document.getElementById('composeCustomerOrderResult');
+                if (result && !composeOrderLookup.orders.length) {
+                    result.innerHTML = `<div class="form-hint">${escapeHtml(message)}</div>`;
+                } else {
+                    renderComposeCustomerOrders();
+                }
+                return;
+            } finally {
+                composeOrderLookup.loading = false;
+                renderComposeCustomerEmailChoices();
+            }
+            renderComposeCustomerOrders();
+        }
+
+        function bindComposeCustomerEmailList() {
+            const list = document.getElementById('composeCustomerEmailList');
+            const result = document.getElementById('composeCustomerOrderResult');
+            if (list && !list.dataset.bound) {
+                list.dataset.bound = '1';
+                list.addEventListener('click', event => {
+                    const button = event.target.closest('[data-address]');
+                    if (!button) return;
+                    void lookupComposeCustomerOrders(button.getAttribute('data-address') || '');
+                });
+            }
+            if (result && !result.dataset.bound) {
+                result.dataset.bound = '1';
+                result.addEventListener('click', event => {
+                    if (!event.target.closest('[data-order-more]')) return;
+                    void lookupComposeCustomerOrders(composeOrderLookup.email, { append: true });
+                });
+            }
+        }
+
         function renderComposeCustomerEmailChoices() {
             const mode = document.getElementById('composeMode')?.value || '';
             const group = document.getElementById('composeCustomerEmailGroup');
@@ -173,9 +322,21 @@
             if (mode !== 'reply' && mode !== 'reply_all') {
                 group.style.display = 'none';
                 list.innerHTML = '';
+                resetComposeOrderLookup();
                 return;
             }
+            bindComposeCustomerEmailList();
             const detail = currentEmailDetail || composeQuotedDetail || {};
+            const messageId = String(detail.id || '');
+            if (messageId !== composeOrderLookup.messageId && !composeOrderLookup.loading) {
+                composeOrderLookup.messageId = messageId;
+                composeOrderLookup.email = '';
+                composeOrderLookup.orders = [];
+                composeOrderLookup.cursor = '';
+                composeOrderLookup.hasMore = false;
+                const result = document.getElementById('composeCustomerOrderResult');
+                if (result) result.innerHTML = '';
+            }
             const candidates = chooseComposeCustomerRecipients(detail).candidates || [];
             group.style.display = '';
             if (!candidates.length) {
@@ -183,10 +344,12 @@
                 if (hint) hint.textContent = '没有找到客户邮箱。';
                 return;
             }
-            if (hint) hint.textContent = '从邮件字段和正文提取。';
-            list.innerHTML = candidates.map(item => (
-                `<span class="compose-customer-email-chip">${escapeHtml(item.address)}<span>${escapeHtml(customerEmailSourceLabel(item.source))}</span></span>`
-            )).join('');
+            if (hint) hint.textContent = '点击邮箱查询订单。';
+            list.innerHTML = candidates.map(item => {
+                const selected = item.address === composeOrderLookup.email ? ' is-selected' : '';
+                const disabled = composeOrderLookup.loading ? ' disabled' : '';
+                return `<button type="button" class="compose-customer-email-chip${selected}" data-address="${escapeHtml(item.address)}"${disabled}>${escapeHtml(item.address)}<span>${escapeHtml(customerEmailSourceLabel(item.source))}</span></button>`;
+            }).join('');
         }
 
         function parseComposeAddressList(value) {

@@ -28,6 +28,7 @@ from outlook_web.ai.precheck import (
 )
 from outlook_web.ai.pricing import pricing_catalog, pricing_overview
 from outlook_web.ai.service import analyze_email, refine_reply, translate_email_to_zh
+from outlook_web.order_lookup import OrderLookupError, lookup_orders_by_email
 from outlook_web.ai.settings import (
     admin_ai_reply_settings,
     get_ai_reply_settings,
@@ -916,6 +917,24 @@ def api_ai_analysis_runs():
         item['summary_zh'] = summary_zh
         runs.append(item)
     return jsonify({'success': True, 'runs': runs})
+
+
+@app.route('/api/ai/orders', methods=['GET'])
+@login_required
+def api_ai_orders_by_email():
+    """Query configured order API by buyer email. The API key stays on the server."""
+    _ensure_ai_tables()
+    settings = _load_ai_settings()
+    try:
+        result = lookup_orders_by_email(
+            base_url=str(settings.get('order_api_base_url') or ''),
+            api_key=str(settings.get('order_api_key') or ''),
+            email=request.args.get('email'),
+            cursor=request.args.get('cursor') or '',
+        )
+    except OrderLookupError as exc:
+        return jsonify({'success': False, 'error': str(exc)}), exc.status
+    return jsonify(result), 200, {'Cache-Control': 'no-store'}
 
 
 @app.route('/api/ai/status', methods=['GET'])

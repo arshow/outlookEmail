@@ -513,6 +513,47 @@
             color: inherit;
             font-size: 12px;
             line-height: 1.3;
+            cursor: pointer;
+        }
+
+        .compose-customer-email-chip.is-selected {
+            border-color: #2563eb;
+            background: #eff6ff;
+            color: #1d4ed8;
+        }
+
+        .compose-customer-order-result {
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+            max-height: 280px;
+            overflow: auto;
+        }
+
+        .compose-customer-order-result:empty {
+            display: none;
+        }
+
+        .compose-customer-order-card {
+            padding: 8px 10px;
+            border: 1px solid var(--skin-border, #e5e7eb);
+            border-radius: 8px;
+            background: var(--skin-surface-soft, #f8fafc);
+            font-size: 12px;
+            line-height: 1.45;
+        }
+
+        .compose-customer-order-card strong {
+            font-size: 13px;
+        }
+
+        .compose-customer-order-meta,
+        .compose-customer-order-items {
+            color: #4b5563;
+        }
+
+        .compose-customer-order-more {
+            width: 100%;
         }
 
         .compose-customer-email-chip span {
