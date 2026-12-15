@@ -1583,25 +1583,21 @@ def api_add_account():
 @app.route('/api/accounts/<int:account_id>', methods=['PUT'])
 @login_required
 def api_update_account(account_id):
-    """更新账号"""
     data = request.json or {}
 
-    # 检查是否只更新状态
     if 'status' in data and len(data) == 1:
-        # 只更新状态
         return api_update_account_status(account_id, data['status'])
 
-    # 仅更新备注（右键/快捷入口）
     if 'remark' in data and set(data.keys()) == {'remark'}:
         return api_update_account_remark(account_id, data.get('remark', ''))
 
     current_account = get_account_by_id(account_id) or {}
-    email_addr = data.get('email', '')
+    email_addr = (data.get('email', '') or '').strip()
     password = data['password'] if 'password' in data else current_account.get('password', '')
-    client_id = data.get('client_id', '')
-    refresh_token = data.get('refresh_token', '')
-    account_type = data.get('account_type', 'outlook')
-    provider = data.get('provider', 'outlook')
+    client_id = (data.get('client_id', '') or '').strip()
+    refresh_token = (data.get('refresh_token', '') or '').strip()
+    account_type = (data.get('account_type', 'outlook') or 'outlook').strip().lower()
+    provider = (data.get('provider', 'outlook') or 'outlook').strip().lower()
     if 'authorization_type' in data:
         try:
             authorization_type = normalize_outlook_authorization_type(
@@ -1613,12 +1609,7 @@ def api_update_account(account_id):
     else:
         authorization_type = get_account_authorization_type(current_account)
     imap_host = (data.get('imap_host', '') or '').strip()
-    imap_port = data.get('imap_port', 993)
     imap_password = data['imap_password'] if 'imap_password' in data else current_account.get('imap_password', '')
-    smtp_host = (data.get('smtp_host', current_account.get('smtp_host', '')) or '').strip()
-    smtp_port = data.get('smtp_port', current_account.get('smtp_port', 0))
-    smtp_use_tls = data.get('smtp_use_tls', current_account.get('smtp_use_tls', False))
-    smtp_use_ssl = data.get('smtp_use_ssl', current_account.get('smtp_use_ssl', False))
     group_id = data.get('group_id', 1)
     sort_order = parse_account_sort_order_input(data.get('sort_order')) if 'sort_order' in data else None
     remark = sanitize_input(data.get('remark', ''), max_length=200)
@@ -1660,8 +1651,19 @@ def api_update_account(account_id):
     tag_ids_provided = 'tag_ids' in data
     normalized_tag_ids = normalize_tag_ids_input(data.get('tag_ids', [])) if tag_ids_provided else []
 
+    try:
+        group_id = int(group_id or 1)
+    except (TypeError, ValueError):
+        group_id = 1
+
+    try:
+        imap_port = int(data.get('imap_port', 993) or 993)
+    except (TypeError, ValueError):
+        return jsonify({'success': False, 'error': 'IMAP 端口无效'})
+
     provider_meta = get_provider_meta(provider, email_addr)
-    is_outlook = (account_type == 'outlook') or provider_meta['key'] == 'outlook'
+    is_outlook = account_type == 'outlook' or provider_meta['key'] == 'outlook'
+
     if is_outlook:
         if not email_addr or not client_id or not refresh_token:
             return jsonify({'success': False, 'error': '邮箱、Client ID 和 Refresh Token 不能为空'})
@@ -1670,40 +1672,58 @@ def api_update_account(account_id):
         imap_host = IMAP_SERVER_NEW
         imap_port = IMAP_PORT
         imap_password = ''
-        smtp_host = ''
-        smtp_port = 0
-        smtp_use_tls = False
-        smtp_use_ssl = False
     else:
         if not email_addr or not imap_password:
             return jsonify({'success': False, 'error': '邮箱和 IMAP 密码不能为空'})
-        if provider_meta['key'] == 'custom' and not imap_host:
-            return jsonify({'success': False, 'error': '自定义 IMAP 必须填写服务器地址'})
-        client_id = ''
-        refresh_token = ''
         account_type = 'imap'
         provider = provider_meta['key']
-        if provider != 'custom':
+        client_id = ''
+        refresh_token = ''
+        password = ''
+        if provider == 'custom':
+            if not imap_host:
+                return jsonify({'success': False, 'error': '自定义 IMAP 必须填写服务器地址'})
+        else:
             imap_host = provider_meta.get('imap_host', '')
-            imap_port = provider_meta.get('imap_port', 993)
-
-    if False:
-        return jsonify({'success': False, 'error': '邮箱、Client ID 和 Refresh Token 不能为空'})
+            imap_port = int(provider_meta.get('imap_port', 993) or 993)
 
     if aliases_provided:
         _, alias_errors = validate_account_aliases(account_id, email_addr, aliases)
         if alias_errors:
             return jsonify({'success': False, 'error': '；'.join(alias_errors), 'errors': alias_errors})
 
+    smtp = {}
+    if provider == 'custom':
+        saved = current_account if current_account.get('provider') == 'custom' else {}
+        smtp = {
+            key: data.get(key, saved.get(key))
+            for key in ('smtp_host', 'smtp_port', 'smtp_use_tls', 'smtp_use_ssl')
+        }
+
     if update_account(
-        account_id, email_addr, password, client_id, refresh_token, group_id, sort_order, remark, status,
-        account_type, provider, imap_host, imap_port, imap_password, forward_enabled,
-        proxy_url, fallback_proxy_url_1, fallback_proxy_url_2,
-        smtp_host, smtp_port, smtp_use_tls, smtp_use_ssl,
+        account_id,
+        email_addr,
+        password,
+        client_id,
+        refresh_token,
+        group_id,
+        sort_order,
+        remark,
+        status,
+        account_type,
+        provider,
+        imap_host,
+        imap_port,
+        imap_password,
+        forward_enabled,
+        proxy_url,
+        fallback_proxy_url_1,
+        fallback_proxy_url_2,
         inbox_poll_enabled=inbox_poll_enabled,
         aggregated_inbox_enabled=aggregated_inbox_enabled,
         ai_precheck_enabled=ai_precheck_enabled,
         authorization_type=authorization_type,
+        **smtp,
     ):
         cleaned_aliases = get_account_aliases(account_id)
         db = get_db()
@@ -1721,8 +1741,7 @@ def api_update_account(account_id):
                 )
         db.commit()
         return jsonify({'success': True, 'message': '账号更新成功', 'aliases': cleaned_aliases})
-    else:
-        return jsonify({'success': False, 'error': '更新失败'})
+    return jsonify({'success': False, 'error': '更新失败'})
 
 
 def api_update_account_status(account_id: int, status: str):

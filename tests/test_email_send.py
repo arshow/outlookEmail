@@ -140,6 +140,29 @@ class EmailSendApiTests(unittest.TestCase):
         self.assertTrue(response.get_json()['success'])
         mocked.assert_called_once()
 
+    def test_custom_imap_smtp_survives_edit_and_is_used_for_send(self):
+        email = 'custom@example.com'
+        with self.app.app_context():
+            account_id = web_outlook_app.get_account_by_email(email)['id']
+        url = f'/api/accounts/{account_id}'
+        edit = dict(email=email, account_type='imap', provider='custom', imap_host='imap.example.com')
+        smtp = dict(smtp_host='smtp.example.com', smtp_port=465, smtp_use_ssl=True, smtp_use_tls=False)
+        self.assertTrue(self.client.put(url, json={**edit, **smtp}).get_json()['success'])
+        saved = self.client.get(url).get_json()['account']
+        self.assertEqual({key: saved[key] for key in smtp}, smtp)
+
+        self.assertTrue(self.client.put(url, json={**edit, 'remark': 'updated'}).get_json()['success'])
+        with patch.object(web_outlook_app, 'send_smtp_message', return_value={'success': True}) as send:
+            result = self.client.post('/api/emails/send', json={
+                'email': email, 'to': ['a@example.com'], 'subject': 'test', 'body_text': 'hello',
+            })
+        self.assertTrue(result.get_json()['success'])
+        config = send.call_args.args[0]
+        self.assertEqual(config['host'], smtp['smtp_host'])
+        self.assertEqual(config['port'], 465)
+        self.assertTrue(config['use_ssl'])
+        self.assertFalse(config['use_tls'])
+
     def test_custom_imap_without_smtp_rejected(self):
         with patch.object(
             web_outlook_app,
