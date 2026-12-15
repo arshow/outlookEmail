@@ -160,6 +160,9 @@
         document.getElementById('clefApiToken').value = s.cloudflare_api_token || '';
         document.getElementById('clefRemark').value = s.cloudflare_remark || '';
         document.getElementById('clefTokenHint').textContent = s.cloudflare_api_token_configured ? '已配置' : '未配置';
+        document.getElementById('orderApiBaseUrl').value = s.order_api_base_url || '';
+        document.getElementById('orderApiKey').value = s.order_api_key || '';
+        document.getElementById('orderApiKeyHint').textContent = s.order_api_key_configured ? '已配置' : '未配置';
         renderQuickInstructionEditor(s.quick_instructions);
     }
 
@@ -318,6 +321,7 @@
             cloudflare_account_id: document.getElementById('clefAccountId').value.trim(),
             cloudflare_model: document.getElementById('clefModel').value,
             cloudflare_remark: document.getElementById('clefRemark').value.trim(),
+            order_api_base_url: document.getElementById('orderApiBaseUrl').value.trim(),
             ...collectHydrogenSettings(),
             ...collectOpenaiGeneration(),
             ...collectDeepseekGeneration(),
@@ -331,6 +335,8 @@
         const openaiKey = document.getElementById('openaiApiKey').value.trim();
         if (openaiKey) payload.openai_api_key = openaiKey;
         if (clefToken) payload.cloudflare_api_token = clefToken;
+        const orderApiKey = document.getElementById('orderApiKey').value.trim();
+        if (orderApiKey) payload.order_api_key = orderApiKey;
         await api('/api/ai/settings', { method: 'PUT', body: JSON.stringify(payload) });
         showToast('设置已保存');
         await loadSettings();
@@ -654,6 +660,9 @@
         });
         document.getElementById('clearClefTokenBtn').addEventListener('click', () => {
             saveSettings({ clear_cloudflare_api_token: true }).catch((err) => showToast(err.message, true));
+        });
+        document.getElementById('clearOrderApiKeyBtn').addEventListener('click', () => {
+            saveSettings({ clear_order_api_key: true }).catch((err) => showToast(err.message, true));
         });
         document.getElementById('addKnowledgeBtn').addEventListener('click', () => {
             addKnowledge().catch((err) => showToast(err.message, true));

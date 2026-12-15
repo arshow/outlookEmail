@@ -294,6 +294,24 @@
                     <button class="btn ai-key-action" type="button" id="clearClefTokenBtn">清空 Clef Token</button>
                 </div>
             </div>
+            <section class="ai-section" aria-labelledby="ai-order-api-heading">
+                <h2 id="ai-order-api-heading">订单接口</h2>
+                <p class="hint">按买家邮箱查询店铺订单。填写站点根地址，不要带具体接口路径，末尾也不要加斜杠。API Key 只保存在服务端。</p>
+                <div class="ai-grid">
+                    <label class="full">
+                        接口地址
+                        <input type="text" id="orderApiBaseUrl" name="order-api-base-url" placeholder="https://example.com" autocomplete="off" data-1p-ignore data-lpignore="true" data-form-type="other">
+                    </label>
+                    <label class="full">
+                        API Key
+                        <input type="password" id="orderApiKey" name="order-api-key" placeholder="留空表示保留已有 Key" autocomplete="new-password" data-1p-ignore data-lpignore="true" data-form-type="other">
+                        <span class="hint" id="orderApiKeyHint"></span>
+                    </label>
+                </div>
+                <div class="btn-row">
+                    <button class="btn ai-key-action" type="button" id="clearOrderApiKeyBtn">清空订单接口 Key</button>
+                </div>
+            </section>
             <div class="btn-row">
                 <button class="btn btn-primary" type="button" id="saveSettingsBtn">保存设置</button>
                 <button class="btn" type="button" id="testSettingsBtn">测试当前提供商</button>

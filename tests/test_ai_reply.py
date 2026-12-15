@@ -174,6 +174,47 @@ class AiReplyTestCase(unittest.TestCase):
         reset = self.client.put(endpoint, json={'openai_base_url': ''})
         self.assertEqual(reset.json['settings']['openai_base_url'], 'https://api.openai.com/v1')
 
+    def test_order_api_settings_are_saved_without_leaking_the_key(self):
+        from outlook_web.ai.constants import SETTING_ORDER_API_KEY
+
+        endpoint = '/api/ai/settings'
+        page = self.client.get('/ai')
+        self.assertEqual(page.status_code, 200)
+        self.assertIn('订单接口'.encode(), page.data)
+        self.assertIn(b'id="orderApiBaseUrl"', page.data)
+
+        saved = self.client.put(endpoint, json={
+            'order_api_base_url': 'https://orders.example.test/',
+            'order_api_key': 'order-secret-key',
+        })
+        self.assertEqual(saved.status_code, 200)
+        settings = saved.json['settings']
+        self.assertEqual(settings['order_api_base_url'], 'https://orders.example.test')
+        self.assertEqual(settings['order_api_key'], 'order-secret-key')
+        self.assertTrue(settings['order_api_key_configured'])
+
+        with self.app.app_context():
+            self.assertNotEqual(web_outlook_app.get_setting(SETTING_ORDER_API_KEY), 'order-secret-key')
+            self.assertEqual(
+                web_outlook_app.get_setting_decrypted(SETTING_ORDER_API_KEY),
+                'order-secret-key',
+            )
+        self.assertNotIn(b'order-secret-key', self.client.get('/api/ai/status').data)
+        self.assertNotIn(b'order-secret-key', self.app.test_client().get(endpoint).data)
+
+        kept = self.client.put(endpoint, json={'order_api_base_url': 'https://orders.example.test'})
+        self.assertEqual(kept.json['settings']['order_api_key'], 'order-secret-key')
+
+        cleared = self.client.put(endpoint, json={'clear_order_api_key': True})
+        self.assertEqual(cleared.status_code, 200)
+        self.assertEqual(cleared.json['settings']['order_api_key'], '')
+        self.assertFalse(cleared.json['settings']['order_api_key_configured'])
+
+        invalid = self.client.put(endpoint, json={
+            'order_api_base_url': 'https://orders.example.test/api/open/v1/orders/by-email',
+        })
+        self.assertEqual(invalid.status_code, 400)
+
     def test_openai_settings_models_and_reply_use_responses_api(self):
         from outlook_web.ai.constants import ANALYSIS_JSON_EXAMPLE, SETTING_OPENAI_API_KEY
         from outlook_web.ai.service import analyze_email

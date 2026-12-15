@@ -38,6 +38,8 @@ from outlook_web.ai.constants import (
     SETTING_OPENAI_BASE_URL,
     SETTING_OPENAI_GENERATION,
     SETTING_OPENAI_REMARK,
+    SETTING_ORDER_API_BASE_URL,
+    SETTING_ORDER_API_KEY,
     SETTING_PROVIDER,
     SETTING_DEEPSEEK_REMARK,
     SETTING_QUICK_INSTRUCTIONS,
@@ -266,6 +268,26 @@ def normalize_openai_base_url(value: Any) -> str:
     return url if parsed.path else f'{url}/v1'
 
 
+def normalize_order_api_base_url(value: Any) -> str:
+    url = str(value or '').strip().rstrip('/')
+    if not url:
+        return ''
+    try:
+        parsed = urlsplit(url)
+        port = parsed.port
+    except ValueError as exc:
+        raise ValueError('订单接口地址格式无效') from exc
+    if (
+        parsed.scheme not in ('http', 'https') or not parsed.hostname
+        or parsed.username is not None or parsed.password is not None
+        or parsed.query or parsed.fragment or parsed.path not in ('', '/')
+        or '\\' in url or any(char.isspace() for char in url)
+        or port == 0
+    ):
+        raise ValueError('订单接口地址必须是站点根地址，使用 HTTP 或 HTTPS，不含账号、路径、查询参数或片段')
+    return url
+
+
 def get_ai_reply_settings(
     *,
     get_setting: Callable[[str, str], str],
@@ -282,6 +304,7 @@ def get_ai_reply_settings(
     deepseek_key = get_setting_decrypted(SETTING_DEEPSEEK_API_KEY, '') or ''
     openai_key = get_setting_decrypted(SETTING_OPENAI_API_KEY, '') or ''
     cloudflare_token = get_setting_decrypted(SETTING_CLOUDFLARE_API_TOKEN, '') or ''
+    order_api_key = get_setting_decrypted(SETTING_ORDER_API_KEY, '') or ''
     socks = parse_socks5(get_setting_decrypted(SETTING_GEMINI_SOCKS5, '') or get_setting(SETTING_GEMINI_SOCKS5, ''))
     try:
         cloudflare_model = normalize_clef_model(get_setting(SETTING_CLOUDFLARE_MODEL, DEFAULT_CLEF_MODEL))
@@ -324,6 +347,9 @@ def get_ai_reply_settings(
         'cloudflare_api_token_configured': bool(cloudflare_token),
         'cloudflare_api_token_masked': '********' if cloudflare_token else '',
         'cloudflare_clef_configured': bool(cloudflare_account_id and cloudflare_token),
+        'order_api_base_url': str(get_setting(SETTING_ORDER_API_BASE_URL, '') or '').strip(),
+        'order_api_key_configured': bool(order_api_key),
+        'order_api_key': order_api_key,
         # Internal secrets for callers that need them (routes strip before JSON).
         'gemini_api_key': gemini_key,
         'deepseek_api_key': deepseek_key,
@@ -378,6 +404,9 @@ def admin_ai_reply_settings(settings: Dict[str, Any]) -> Dict[str, Any]:
     payload['openai_remark'] = str(settings.get('openai_remark') or '')
     payload['cloudflare_api_token'] = str(settings.get('cloudflare_api_token') or '')
     payload['cloudflare_remark'] = str(settings.get('cloudflare_remark') or '')
+    payload['order_api_base_url'] = str(settings.get('order_api_base_url') or '')
+    payload['order_api_key'] = str(settings.get('order_api_key') or '')
+    payload['order_api_key_configured'] = bool(settings.get('order_api_key_configured'))
     return payload
 
 
@@ -553,6 +582,18 @@ def save_ai_reply_settings(
     if 'cloudflare_remark' in data:
         if set_setting(SETTING_CLOUDFLARE_REMARK, str(data.get('cloudflare_remark') or '')):
             updated.append(SETTING_CLOUDFLARE_REMARK)
+
+    if 'order_api_base_url' in data:
+        if set_setting(SETTING_ORDER_API_BASE_URL, normalize_order_api_base_url(data.get('order_api_base_url'))):
+            updated.append(SETTING_ORDER_API_BASE_URL)
+
+    if data.get('clear_order_api_key'):
+        if set_setting_encrypted(SETTING_ORDER_API_KEY, ''):
+            updated.append(SETTING_ORDER_API_KEY)
+    elif 'order_api_key' in data:
+        key = str(data.get('order_api_key') or '').strip()
+        if key and key != '********' and set_setting_encrypted(SETTING_ORDER_API_KEY, key):
+            updated.append(SETTING_ORDER_API_KEY)
 
     if data.get('clear_cloudflare_api_token'):
         if set_setting_encrypted(SETTING_CLOUDFLARE_API_TOKEN, ''):
