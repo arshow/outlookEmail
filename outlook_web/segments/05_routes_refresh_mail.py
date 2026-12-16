@@ -62,7 +62,7 @@ from outlook_web.mail_notes import (
     save_email_note,
 )
 from outlook_web.mail_reply_address import attach_preferred_reply_address, extract_first_email_address
-from outlook_web.shopify_order import is_shopify_order
+from outlook_web.shopify_order import extract_shopify_order_details, is_shopify_order
 
 if TYPE_CHECKING:
     # These segmented files are executed into the shared `web_outlook_app`
@@ -6333,6 +6333,8 @@ def api_get_email_detail(email_addr, message_id):
         attach_email_notes_to_result(prepared, account)
         if isinstance(prepared.get('email'), dict):
             prepared['email']['is_shopify_order'] = is_shopify_order(prepared['email'])
+            if prepared['email']['is_shopify_order']:
+                prepared['email']['shopify_order'] = extract_shopify_order_details(prepared['email'])
             annotate_self_copy_items(
                 account.get('email'),
                 [prepared['email']],

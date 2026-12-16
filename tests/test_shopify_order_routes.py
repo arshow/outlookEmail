@@ -60,7 +60,16 @@ class ShopifyOrderRouteTests(unittest.TestCase):
             'id': 'detail-1',
             'subject': '[Demo] Order DE#1001 placed by A Buyer',
             'from': 'store+12345@t.shopifyemail.com',
-            'body': '<p>New order created</p>',
+            'body': '''
+                <table>
+                    <tr><td class="order-list__product-description-cell">
+                        <span>Red Shirt</span><br>€10,00 × 2<br>XL • SKU: RS-XL
+                    </td></tr>
+                    <tr><td class="subtotal-line__title"><span>Total</span></td>
+                        <td class="subtotal-line__value"><strong>€23,90</strong> EUR</td></tr>
+                    <tr><td><p class="shipping-address">A Buyer<br>1 Test Street<br>Italy</p></td></tr>
+                </table>
+            ''',
             'body_type': 'html',
         }
         with patch.object(web_outlook_app, 'get_account_by_email', return_value=account), \
@@ -74,7 +83,37 @@ class ShopifyOrderRouteTests(unittest.TestCase):
             response = self.client.get('/api/email/shopify@example.com/detail-1')
 
         self.assertEqual(response.status_code, 200)
-        self.assertTrue(response.get_json()['email']['is_shopify_order'])
+        email = response.get_json()['email']
+        self.assertTrue(email['is_shopify_order'])
+        self.assertEqual(email['shopify_order'], {
+            'total': '€23,90 EUR',
+            'items': ['Red Shirt €10,00 × 2 XL • SKU: RS-XL'],
+            'address': 'A Buyer 1 Test Street Italy',
+        })
+
+    def test_regular_email_detail_does_not_include_shopify_order_data(self):
+        account = {'email': 'buyer@example.com', 'account_type': 'outlook'}
+        detail = {
+            'id': 'detail-2',
+            'subject': 'A regular customer email',
+            'from': 'buyer@example.com',
+            'body': '<p>Please help with my order.</p>',
+            'body_type': 'html',
+        }
+        with patch.object(web_outlook_app, 'get_account_by_email', return_value=account), \
+                patch.object(web_outlook_app, 'fetch_email_detail_for_account', return_value={
+                    'success': True,
+                    'email': detail,
+                }), \
+                patch.object(web_outlook_app, 'prepare_email_detail_inline_images', return_value=detail), \
+                patch.object(web_outlook_app, 'attach_email_notes_to_result'), \
+                patch.object(web_outlook_app, 'annotate_self_copy_items'):
+            response = self.client.get('/api/email/buyer@example.com/detail-2')
+
+        self.assertEqual(response.status_code, 200)
+        email = response.get_json()['email']
+        self.assertFalse(email['is_shopify_order'])
+        self.assertNotIn('shopify_order', email)
 
 
 if __name__ == '__main__':

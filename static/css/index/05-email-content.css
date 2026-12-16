@@ -1623,6 +1623,69 @@
             border-bottom: 1px solid #e5e5e5;
         }
 
+        .email-detail-header--order {
+            display: flex;
+            flex-wrap: wrap;
+            column-gap: 32px;
+            align-items: flex-start;
+        }
+
+        .email-detail-header--order .email-detail-subject {
+            flex: 0 0 100%;
+            overflow-wrap: anywhere;
+        }
+
+        .email-detail-header--order .email-detail-meta {
+            flex: 1 1 340px;
+            min-width: 0;
+        }
+
+        .shopify-order-summary {
+            flex: 2 1 440px;
+            min-width: 0;
+            display: grid;
+            grid-template-columns: auto minmax(0, 1fr);
+            gap: 8px 16px;
+            margin: 0;
+            padding: 14px 18px;
+            border: 1px solid #cce9df;
+            border-radius: 10px;
+            background: #f5fbf8;
+            font-size: 14px;
+            line-height: 1.55;
+            color: #18372e;
+        }
+
+        .email-detail-header--compact .shopify-order-summary {
+            margin-top: 12px;
+            padding: 12px;
+            column-gap: 10px;
+        }
+
+        .shopify-order-summary dt {
+            color: #526d63;
+            align-self: baseline;
+        }
+
+        .shopify-order-summary dd,
+        .shopify-order-summary ul {
+            margin: 0;
+            padding: 0;
+            list-style: none;
+            overflow-wrap: anywhere;
+        }
+
+        .shopify-order-summary li + li {
+            margin-top: 6px;
+            padding-top: 6px;
+            border-top: 1px solid #cce9df;
+        }
+
+        .shopify-order-summary strong {
+            color: #047857;
+            font-size: 18px;
+        }
+
         .email-detail-subject {
             font-size: 24px;
             font-weight: 600;

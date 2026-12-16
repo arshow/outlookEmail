@@ -1,4 +1,4 @@
-"""Recognize Shopify merchant new-order mail and format its Telegram summary."""
+"""Recognize Shopify merchant new-order mail and extract its order summary."""
 
 import html
 import re
@@ -63,22 +63,31 @@ def _escaped(text, limit):
     return re.sub(r'&[^;]*$', '', value[:limit - 1]) + '…'
 
 
-def shopify_telegram_text(account, detail, body_text):
+def extract_shopify_order_details(detail):
     order = _OrderParser()
     try:
         order.feed(detail.get('body') or '')
         order.close()
     except (AssertionError, ValueError):
-        # Malformed HTML declarations must not stop delivery of the original mail.
+        # Malformed HTML declarations must not prevent the email itself loading.
         order = _OrderParser()
-    items = '\n'.join(f'• {item}' for item in order.items)
+    return {
+        'total': order.total,
+        'items': order.items,
+        'address': order.address,
+    }
+
+
+def shopify_telegram_text(account, detail, body_text):
+    order = extract_shopify_order_details(detail)
+    items = '\n'.join(f'• {item}' for item in order['items'])
     account_label = ' '.join(filter(None, (account.get('remark'), account.get('email'))))
     header = (
         '🛒 <b>Shopify 新订单</b>\n'
         f'邮件标题：{_escaped(detail["subject"], 400)}\n'
-        f'订单金额：<b>{_escaped(order.total or "未提取", 100)}</b>\n'
+        f'订单金额：<b>{_escaped(order["total"] or "未提取", 100)}</b>\n'
         f'订单明细：\n{_escaped(items or "未提取", 1500)}\n'
-        f'收货地址：{_escaped(order.address or "未提取", 500)}\n\n'
+        f'收货地址：{_escaped(order["address"] or "未提取", 500)}\n\n'
         '<b>邮件原文</b>\n'
         f'账号：{_escaped(account_label, 250)}\n'
         f'发件人：{_escaped(detail.get("from") or "", 250)}\n'

@@ -266,6 +266,21 @@
             return '<span class="email-shopify-order-badge" title="Shopify 订单邮件" aria-label="Shopify 订单邮件">Shopify 订单</span>';
         }
 
+        function renderShopifyOrderSummary(email) {
+            const order = email.shopify_order;
+            if (!isShopifyOrderEmail(email) || !order) return '';
+            const items = order.items.map(item => `<li>${escapeHtml(item)}</li>`).join('');
+            return `
+                <dl class="shopify-order-summary">
+                    <dt>订单金额</dt>
+                    <dd><strong>${escapeHtml(order.total || '未提取')}</strong></dd>
+                    <dt>订单明细</dt>
+                    <dd>${items ? `<ul>${items}</ul>` : '未提取'}</dd>
+                    <dt>收货地址</dt>
+                    <dd>${escapeHtml(order.address || '未提取')}</dd>
+                </dl>`;
+        }
+
         function isEmailUnread(email) {
             if (!email || typeof email !== 'object') {
                 return false;
@@ -4125,6 +4140,7 @@
                 ${renderEmailDetailNoteRow(email)}
             `;
 
+            const orderSummary = renderShopifyOrderSummary(email);
             const detailHeader = compactMobileMeta
                 ? `
                 <div class="email-detail-header email-detail-header--compact">
@@ -4140,14 +4156,16 @@
                             ${detailMetaRows}
                         </div>
                     </details>
+                    ${orderSummary}
                 </div>
                 `
                 : `
-                <div class="email-detail-header">
+                <div class="email-detail-header${orderSummary ? ' email-detail-header--order' : ''}">
                     <div class="email-detail-subject">${escapeHtml(email.subject || '无主题')}${isShopifyOrderEmail(email) ? renderShopifyOrderBadge() : ''}${isSelfCopyEmail(email) ? renderSelfCopyBadge() : ''}</div>
                     <div class="email-detail-meta">
                         ${detailMetaRows}
                     </div>
+                    ${orderSummary}
                 </div>
                 `;
 
