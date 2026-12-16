@@ -19,6 +19,23 @@
             cursor: '',
             hasMore: false,
         };
+        const COMPOSE_ORDER_FINANCIAL_LABELS = {
+            paid: '已付款',
+            pending: '待付款',
+            authorized: '已授权',
+            partially_paid: '部分付款',
+            refunded: '已退款',
+            partially_refunded: '部分退款',
+            voided: '已作废',
+        };
+        const COMPOSE_ORDER_FULFILLMENT_LABELS = {
+            fulfilled: '已发货',
+            partial: '部分发货',
+            restocked: '已退回',
+            unfulfilled: '未发货',
+        };
+        const COMPOSE_ORDER_BACKGROUND_START = '【订单背景】';
+        const COMPOSE_ORDER_BACKGROUND_END = '【订单背景结束】';
         let composeAiState = {
             ready: false,
             busy: false,
@@ -202,27 +219,12 @@
                 result.innerHTML = '';
                 return;
             }
-            const financialLabels = {
-                paid: '已付款',
-                pending: '待付款',
-                authorized: '已授权',
-                partially_paid: '部分付款',
-                refunded: '已退款',
-                partially_refunded: '部分退款',
-                voided: '已作废',
-            };
-            const fulfillmentLabels = {
-                fulfilled: '已发货',
-                partial: '部分发货',
-                restocked: '已退回',
-                unfulfilled: '未发货',
-            };
             const cards = composeOrderLookup.orders.map(order => {
                 const number = order.order_number ? `#${order.order_number}` : '订单';
                 const amount = [order.currency, order.total_price].filter(Boolean).join(' ');
                 const meta = [
-                    composeOrderStatusLabel(order.financial_status, financialLabels, ''),
-                    composeOrderStatusLabel(order.fulfillment_status, fulfillmentLabels, '未发货'),
+                    composeOrderStatusLabel(order.financial_status, COMPOSE_ORDER_FINANCIAL_LABELS, ''),
+                    composeOrderStatusLabel(order.fulfillment_status, COMPOSE_ORDER_FULFILLMENT_LABELS, '未发货'),
                     amount,
                     order.created_at,
                 ].filter(Boolean).join(' · ');
@@ -240,10 +242,59 @@
                 </article>`;
             }).join('');
             const empty = cards ? '' : '<div class="form-hint">没有找到这个邮箱的订单。</div>';
+            const insert = cards
+                ? '<button type="button" class="btn btn-sm btn-secondary compose-customer-order-insert" data-order-insert="1">插入背景</button>'
+                : '';
             const more = composeOrderLookup.hasMore
                 ? '<button type="button" class="btn btn-sm btn-secondary compose-customer-order-more" data-order-more="1">更多订单</button>'
                 : '';
-            result.innerHTML = `${empty}${cards}${more}`;
+            result.innerHTML = `${empty}${cards}${insert}${more}`;
+        }
+
+        function formatComposeOrderBackground(orders, email) {
+            const lines = [
+                COMPOSE_ORDER_BACKGROUND_START,
+                '以下内容只作为回复时的订单事实，不要原样写进给客户的邮件。',
+            ];
+            if (email) lines.push(`客户邮箱：${email}`);
+            (orders || []).forEach(order => {
+                const number = order.order_number ? `#${order.order_number}` : '订单';
+                const headline = [number, order.store_name, order.full_name].filter(Boolean).join('，');
+                lines.push(headline);
+                const amount = [order.currency, order.total_price].filter(Boolean).join(' ');
+                const meta = [
+                    composeOrderStatusLabel(order.financial_status, COMPOSE_ORDER_FINANCIAL_LABELS, ''),
+                    composeOrderStatusLabel(order.fulfillment_status, COMPOSE_ORDER_FULFILLMENT_LABELS, '未发货'),
+                    amount,
+                    order.created_at,
+                ].filter(Boolean).join(' · ');
+                if (meta) lines.push(meta);
+                if (order.items?.length) lines.push(`商品：${order.items.join('、')}`);
+                if (order.tracking_number) lines.push(`物流：${order.tracking_number}`);
+            });
+            lines.push(COMPOSE_ORDER_BACKGROUND_END);
+            return lines.join('\n');
+        }
+
+        function insertComposeOrderBackground() {
+            const orders = composeOrderLookup.orders || [];
+            if (!orders.length) return;
+            const input = document.getElementById('composeAiCustomInstruction');
+            if (!input || input.disabled) {
+                showToast('指令框暂时不可用', 'error');
+                return;
+            }
+            const block = formatComposeOrderBackground(orders, composeOrderLookup.email);
+            const current = String(input.value || '');
+            const pattern = /【订单背景】[\s\S]*?【订单背景结束】/;
+            let next = block;
+            if (pattern.test(current)) {
+                next = current.replace(pattern, block);
+            } else if (current.trim()) {
+                next = `${current.replace(/\s+$/, '')}\n\n${block}`;
+            }
+            setComposeAiInstructionValue(next);
+            showToast('已把订单信息插入指令框', 'success');
         }
 
         async function lookupComposeCustomerOrders(email, { append = false } = {}) {
@@ -307,6 +358,10 @@
             if (result && !result.dataset.bound) {
                 result.dataset.bound = '1';
                 result.addEventListener('click', event => {
+                    if (event.target.closest('[data-order-insert]')) {
+                        insertComposeOrderBackground();
+                        return;
+                    }
                     if (!event.target.closest('[data-order-more]')) return;
                     void lookupComposeCustomerOrders(composeOrderLookup.email, { append: true });
                 });
