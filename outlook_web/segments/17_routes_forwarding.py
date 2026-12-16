@@ -80,7 +80,8 @@ def send_notification_instance(row, payload):
     if kind == 'smtp':
         return send_forward_email(payload[0], payload[1], payload[2], config=config)
     sender = {'telegram': send_forward_telegram, 'wecom': send_forward_wecom, 'feishu': send_forward_feishu}[kind]
-    return sender(payload[3], config=config)
+    text = payload[4] if kind != 'telegram' and len(payload) > 4 else payload[3]
+    return sender(text, config=config)
 
 
 @app.route('/api/notification-channels/test', methods=['POST'])

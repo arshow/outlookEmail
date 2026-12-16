@@ -251,6 +251,21 @@
             return '<span class="email-self-copy-badge" title="发给自己的回复副本，已读且不转发">自发副本</span>';
         }
 
+        function isShopifyOrderEmail(email) {
+            if (!email || typeof email !== 'object') {
+                return false;
+            }
+            const value = email.is_shopify_order;
+            if (value === true || value === 1 || value === '1') {
+                return true;
+            }
+            return typeof value === 'string' && ['true', 'yes', 'on'].includes(value.trim().toLowerCase());
+        }
+
+        function renderShopifyOrderBadge() {
+            return '<span class="email-shopify-order-badge" title="Shopify 订单邮件" aria-label="Shopify 订单邮件">Shopify 订单</span>';
+        }
+
         function isEmailUnread(email) {
             if (!email || typeof email !== 'object') {
                 return false;
@@ -2175,6 +2190,7 @@
                         </div>` : ''}
                         <div class="email-subject-row">
                             <div class="email-subject">${escapeHtml(email.subject || '无主题')}</div>
+                            ${isShopifyOrderEmail(email) ? renderShopifyOrderBadge() : ''}
                             ${isSelfCopyEmail(email) ? renderSelfCopyBadge() : ''}
                             ${emailHasAiDraft(email) ? renderEmailAiDraftBadge() : ''}
                         </div>
@@ -4112,7 +4128,7 @@
             const detailHeader = compactMobileMeta
                 ? `
                 <div class="email-detail-header email-detail-header--compact">
-                    <div class="email-detail-subject">${escapeHtml(email.subject || '无主题')}${isSelfCopyEmail(email) ? renderSelfCopyBadge() : ''}</div>
+                    <div class="email-detail-subject">${escapeHtml(email.subject || '无主题')}${isShopifyOrderEmail(email) ? renderShopifyOrderBadge() : ''}${isSelfCopyEmail(email) ? renderSelfCopyBadge() : ''}</div>
                     <div class="email-detail-meta-inline">
                         <span class="email-detail-meta-inline__from">${escapeHtml(email.from || '未知发件人')}</span>
                         <span class="email-detail-meta-inline__dot"></span>
@@ -4128,7 +4144,7 @@
                 `
                 : `
                 <div class="email-detail-header">
-                    <div class="email-detail-subject">${escapeHtml(email.subject || '无主题')}${isSelfCopyEmail(email) ? renderSelfCopyBadge() : ''}</div>
+                    <div class="email-detail-subject">${escapeHtml(email.subject || '无主题')}${isShopifyOrderEmail(email) ? renderShopifyOrderBadge() : ''}${isSelfCopyEmail(email) ? renderSelfCopyBadge() : ''}</div>
                     <div class="email-detail-meta">
                         ${detailMetaRows}
                     </div>

@@ -62,6 +62,7 @@ from outlook_web.mail_notes import (
     save_email_note,
 )
 from outlook_web.mail_reply_address import attach_preferred_reply_address, extract_first_email_address
+from outlook_web.shopify_order import is_shopify_order
 
 if TYPE_CHECKING:
     # These segmented files are executed into the shared `web_outlook_app`
@@ -3307,6 +3308,7 @@ def strip_email_list_bodies(emails: List[Dict[str, Any]]) -> List[Dict[str, Any]
 
 def normalize_email_list_item(item: Dict[str, Any], folder: str) -> Dict[str, Any]:
     row = dict(item or {})
+    row['is_shopify_order'] = is_shopify_order(row)
     row['subject'] = row.get('subject', '无主题')
     row['from'] = row.get('from', '未知')
     row['to'] = str(row.get('to', '') or '')
@@ -4135,6 +4137,7 @@ def retained_mail_row_to_list_item(row) -> Dict[str, Any]:
     }
     if 'body' in row.keys() and row['body']:
         item['body'] = row['body']
+    item['is_shopify_order'] = is_shopify_order(item)
     return item
 
 
@@ -6329,6 +6332,7 @@ def api_get_email_detail(email_addr, message_id):
         )
         attach_email_notes_to_result(prepared, account)
         if isinstance(prepared.get('email'), dict):
+            prepared['email']['is_shopify_order'] = is_shopify_order(prepared['email'])
             annotate_self_copy_items(
                 account.get('email'),
                 [prepared['email']],

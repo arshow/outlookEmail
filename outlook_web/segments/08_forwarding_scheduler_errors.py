@@ -15,6 +15,7 @@ from typing import TYPE_CHECKING, Any, Dict, Optional
 from werkzeug.exceptions import HTTPException
 
 from outlook_web.mail_self_copy import graph_self_copy_header_value, is_self_copy_receipt_folder, message_is_self_copy
+from outlook_web.shopify_order import is_shopify_order, shopify_telegram_text
 
 if TYPE_CHECKING:
     # These segmented files are executed into the shared `web_outlook_app`
@@ -555,13 +556,13 @@ def forward_email_matches_policy(email_detail: Dict[str, Any], route: Dict[str, 
     return False
 
 
-def build_forward_payload(account: Dict[str, Any], email_detail: Dict[str, Any]) -> tuple[str, str, str, str, str]:
+def build_forward_payload(account: Dict[str, Any], email_detail: Dict[str, Any]) -> tuple[str, ...]:
     subject = email_detail.get('subject') or '无主题'
     sender = email_detail.get('from') or '未知'
     received_at = email_detail.get('date') or ''
     body = email_detail.get('body') or ''
-    body_text = strip_html_content(body) if email_detail.get('body_type') == 'html' else strip_html_content(body.replace('<br>', '\n'))
-    body_text = body_text[:2000]
+    full_text = strip_html_content(body) if email_detail.get('body_type') == 'html' else strip_html_content(body.replace('<br>', '\n'))
+    body_text = full_text[:2000]
 
     title = f"[邮件转发] {subject}"
     plain = f"账号: {account.get('email','')}\n发件人: {sender}\n时间: {received_at}\n主题: {subject}\n\n{body_text}"
@@ -573,27 +574,20 @@ def build_forward_payload(account: Dict[str, Any], email_detail: Dict[str, Any])
     )
     remark = str(account.get('remark') or '').strip()
     remark_label = f'【{remark}】' if remark else ''
-    header = f'{remark_label}\n新邮件转发' if remark_label else '新邮件转发'
-    telegram_header = f'<b>{html.escape(remark_label)}</b>\n新邮件转发' if remark_label else '新邮件转发'
+    header = f'<b>{html.escape(remark_label)}</b>\n新邮件转发' if remark_label else '新邮件转发'
     email = account.get('email', '')
     body_preview = body_text[:1200]
-    telegram_text = (
-        f'{telegram_header}\n'
+    notification_text = (
+        f'{header}\n'
         f'账号: {html.escape(str(email))}\n'
         f'发件人: {html.escape(str(sender))}\n'
         f'主题: {html.escape(str(subject))}\n'
         f'时间: {html.escape(str(received_at))}\n\n'
         f'{html.escape(body_preview)}'
     )
-    wecom_text = (
-        f'{header}\n'
-        f'账号: {email}\n'
-        f'发件人: {sender}\n'
-        f'主题: {subject}\n'
-        f'时间: {received_at}\n\n'
-        f'{body_preview}'
-    )
-    return title, plain, html_body, telegram_text, wecom_text
+    if is_shopify_order(email_detail):
+        return title, plain, html_body, shopify_telegram_text(account, email_detail, full_text), notification_text
+    return title, plain, html_body, notification_text
 
 
 def fetch_forward_candidates(account: Dict[str, Any], top: int = 20, folder: str = 'inbox') -> Dict[str, Any]:
@@ -971,7 +965,6 @@ def process_forwarding_account(account_row: Dict[str, Any], job_config: Dict[str
                         latest_success_time = item_time
                     continue
 
-                title, plain, html_body, telegram_text, _wecom_text = build_forward_payload(account, detail)
                 if job_config.get('source_routing'):
                     route = forwarding_store.resolve_policy(conn, account_id=account['id'])
                     if not forward_email_matches_policy(detail, route):
@@ -984,7 +977,7 @@ def process_forwarding_account(account_row: Dict[str, Any], job_config: Dict[str
                         continue
                     event_id = enqueue_forwarding_event(
                         conn, route, detail['id'], item_time.timestamp() if item_time else time.time(),
-                        (title, plain, html_body, telegram_text), account.get('email', ''), account.get('group_id'),
+                        build_forward_payload(account, detail), account.get('email', ''), account.get('group_id'),
                     )
                     conn.commit()
                     message_processed, message_failed = process_forwarding_event(conn, event_id, result)

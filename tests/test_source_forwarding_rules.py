@@ -83,6 +83,56 @@ class SourceForwardingRuleTests(unittest.TestCase):
         self.assertEqual(route['path'][0]['mode'], 'inherit')
         self.assertEqual(route['path'][1]['scope_type'], 'group')
 
+    def test_shopify_summary_only_goes_to_telegram(self):
+        detail = {
+            'subject': '[A & B] Order OC#123 placed by A Buyer',
+            'from': 'Store <store+1234@t.shopifyemail.com>',
+            'body_type': 'html',
+            'body': """
+                <p>New order created</p>
+                <table><tr><td class="order-list__product-description-cell">
+                <span>Red &amp; Blue</span><br>€10,00 × 2<br>XL • SKU: SH1</td></tr>
+                <tr><td class="order-list__product-description-cell">Hat × 1</td></tr>
+                <tr><td class="subtotal-line__title">Subtotal</td>
+                <td class="subtotal-line__value">€30,00</td></tr>
+                <tr><td class="subtotal-line__title"><span>Total</span></td>
+                <td class="subtotal-line__value"><strong>€33,90</strong> EUR</td></tr></table>
+                <p class="shipping-address">A Buyer<br>1 Test Street<br>Italy</p>
+                <p>Shopify footer</p>
+            """,
+        }
+        payload = web_outlook_app.build_forward_payload({'email': 'test@example.com'}, detail)
+        with patch.object(web_outlook_app.forwarding_store, 'decode_config', return_value={}), \
+                patch.object(web_outlook_app, 'send_forward_telegram') as tg, \
+                patch.object(web_outlook_app, 'send_forward_wecom') as wecom:
+            web_outlook_app.send_notification_instance({'type': 'telegram'}, payload)
+            web_outlook_app.send_notification_instance({'type': 'wecom'}, payload)
+        summary, body = tg.call_args.args[0].split('<b>邮件原文</b>')
+        for value in ('[A &amp; B] Order OC#123', '€33,90 EUR', 'Red &amp; Blue',
+                      '€10,00 × 2', 'XL • SKU: SH1', 'Hat × 1', 'A Buyer 1 Test Street Italy'):
+            self.assertIn(value, summary)
+        self.assertNotIn('€30,00', summary)
+        self.assertNotIn('Shopify footer', summary)
+        self.assertIn('Shopify footer', body)
+        self.assertIn('新邮件转发', wecom.call_args.args[0])
+        self.assertNotIn('订单金额', wecom.call_args.args[0])
+
+    def test_shopify_order_missing_fields_and_long_body(self):
+        detail = {'from': 'store+123@t.shopifyemail.com', 'subject': '[Test] Order #1 placed by A',
+                  'body': 'New order created ' + '&' * 5000}
+        text = web_outlook_app.build_forward_payload({}, detail)[3]
+        self.assertIn('未提取', text)
+        self.assertIn('New order created', text)
+        self.assertLessEqual(len(text), 4000)
+        self.assertTrue(text.endswith('&amp;…'))
+        malformed = {**detail, 'body': '<![unknown]>Original message'}
+        self.assertIn('Original message', web_outlook_app.build_forward_payload({}, malformed)[3])
+        for change in ({'from': 'buyer@example.com'}, {'subject': 'Re: ' + detail['subject']},
+                       {'subject': 'New customer message on December 15'}):
+            regular = web_outlook_app.build_forward_payload({}, {**detail, **change})[3]
+            self.assertIn('新邮件转发', regular)
+            self.assertNotIn('订单金额', regular)
+
     def test_named_telegram_channel_sends_html(self):
         captured = {}
 
